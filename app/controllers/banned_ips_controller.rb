@@ -1,5 +1,5 @@
 class BannedIpsController < ApplicationController
-  caches_page :index
+  caches_page :index, if: -> { params[:ip].blank? }
 
   def index
     dir = Rails.env.production? ? "/etc/iptables" : "fixtures/iptables"
@@ -12,6 +12,19 @@ class BannedIpsController < ApplicationController
       .map { it.split(" -m comment --comment ") }
       .group_by { |_, comment| comment_text(comment) }
       .transform_values { |drops| drops.map(&:first).uniq.sort_by { sort_ips(it) } }
+
+    @ip = params[:ip].to_s.strip
+    return if @ip.blank?
+
+    begin
+      addr = IPAddr.new(@ip)
+    rescue IPAddr::Error
+      flash.now[:error] = "#{@ip} is not a valid IP address"
+      return
+    end
+    @groups = @groups
+      .transform_values { |ranges| ranges.select { IPAddr.new(it).include?(addr) } }
+      .reject { |_, ranges| ranges.empty? }
   rescue Errno::ENOENT
     flash[:error] = "IP ban files not found"
   rescue Errno::EACCES

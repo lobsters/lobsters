@@ -7,8 +7,17 @@
   Lobsters <a href="/about#transparency">does not use IP bans to block users</a>; all user bans appear in <a href="/moderations">the moderation log</a>.
   </p>
 
+  <%= form_tag "/banned-ips", method: :get do %>
+    <%= text_field_tag :ip, @ip, placeholder: "IP address", "aria-label": "IP address" %>
+    <%= submit_tag "Check", name: nil %>
+  <% end %>
+
+  <% if @ip.present? && @groups.blank? %>
+    <p>No banned ranges cover <%= @ip %>.</p>
+  <% end %>
+
   <% @groups.each do |comment, ranges| %>
-    <details>
+    <details<%= " open" if @ip.present? %>>
       <summary><%= comment %>, <%= pluralize(ranges.size, "range") %></summary>
       <ul>
         <% ranges.each do |range| %>

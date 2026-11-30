@@ -6,7 +6,7 @@ class UsersController < ApplicationController
   before_action :only_user_or_moderator, only: [:standing]
   before_action :show_title_h1, only: [:show]
 
-  caches_page :tree, if: CACHE_PAGE
+  caches_page :tree
 
   def show
     @title = @showing_user.username

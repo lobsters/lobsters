@@ -16,9 +16,9 @@ describe "home", type: :request do
       ActionController::Base.page_cache_directory = was_dir
     end
 
-    # The HomeConrtoller call of 'caches_page' tests CACHE_PAGE when loaded, not each hit.
+    # The HomeConrtoller call of 'caches_page' tests when loaded, not each hit.
     # Removing this works in isolation but introduces fun order-depended test failures.
-    before { HomeController.caches_page :index, if: ApplicationController::CACHE_PAGE }
+    before { HomeController.caches_page :index }
 
     it "caches the frontpage" do
       get "/"

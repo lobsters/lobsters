@@ -5,7 +5,7 @@ class StoriesController < ApplicationController
     policy.img_src :self, :data, -> { @story&.can_have_images? ? "https:" : "" }
   end
 
-  caches_page :show, if: CACHE_PAGE
+  caches_page :show
 
   before_action :require_logged_in_user_or_400,
     only: [:check_url_dupe, :upvote, :flag, :unvote, :hide, :unhide, :preview, :save, :unsave]

@@ -1,5 +1,5 @@
 class AboutController < ApplicationController
-  caches_page :about, :chat, if: CACHE_PAGE
+  caches_page :about, :chat
   before_action :show_title_h1, except: [:four_oh_four]
 
   def four_oh_four

@@ -98,12 +98,12 @@ class ModNote < ApplicationRecord
     )
   end
 
-  def self.tattle_on_deleted_login(user)
+  def self.tattle_on_deactivated_login(user)
     # rubocop:disable Rails/SaveBang
     create(
       moderator: InactiveUser.inactive_user,
       user: user,
-      note: "Attempted to log in after deleting their account."
+      note: "Attempted to log in after deactivating their account."
     )
     # rubocop:enable Rails/SaveBang
   end

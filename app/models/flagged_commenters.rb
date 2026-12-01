@@ -35,7 +35,7 @@ class FlaggedCommenters
           where
             (comments.created_at >= ?) and
             users.banned_at is null and
-            users.deleted_at is null
+            users.deactivated_at is null
           GROUP BY comments.user_id
         ) sums;
       ", "aggregates", [period]).first.symbolize_keys!

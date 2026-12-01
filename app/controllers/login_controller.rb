@@ -101,7 +101,7 @@ class LoginController < ApplicationController
     rescue LoginFailedError
       fail_reason = "Invalid e-mail address and/or password."
     rescue LoginWipedError
-      fail_reason = "Your account was banned or deleted before the site changed admins. " \
+      fail_reason = "You deactivated your account before the site changed admins. " \
         "Your email and password hash were wiped for privacy."
     rescue LoginPasswordTooLong
       fail_reason = "BCrypt passwords need to be less than 72 bytes, you'll have to reset to set a shorter one, sorry for the hassle."
@@ -110,7 +110,7 @@ class LoginController < ApplicationController
       ModNote.tattle_on_banned_login(user)
     rescue LoginDeactivatedError
       fail_reason = "You deactivated your account."
-      ModNote.tattle_on_deleted_login(user)
+      ModNote.tattle_on_deactivated_login(user)
     rescue LoginTOTPFailedError
       fail_reason = "Your TOTP code was invalid."
     end
@@ -140,7 +140,7 @@ class LoginController < ApplicationController
 
     if @found_user.is_wiped?
       flash.now[:error] = "It's not possible to reset your password " \
-        "because your account was deleted before the site changed admins " \
+        "because you deactivated your account before the site changed admins " \
         "and your email address was wiped for privacy."
       render :forgot_password and return
     end
@@ -173,7 +173,7 @@ class LoginController < ApplicationController
 
         reactivated = false
         if !@reset_user.is_active? && !@reset_user.is_banned?
-          @reset_user.deleted_at = nil
+          @reset_user.deactivated_at = nil
           @reset_user.state = @reset_user.is_new? ? "new" : "active"
           reactivated = true
         end

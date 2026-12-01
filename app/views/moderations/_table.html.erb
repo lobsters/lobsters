@@ -27,11 +27,7 @@
       <% elsif mod.category %>
         <%= link_to("Category: #{mod.category.category}", mod.category) %>
       <% elsif mod.user_id %>
-        <% if mod.user %>
-          <%= link_to "User #{mod.user.username}", mod.user %>
-        <% else %>
-          User <%= mod.user_id %> (Deleted)
-        <% end %>
+        <%= link_to "User #{mod.user.username}", mod.user %>
       <% elsif mod.domain %>
         Domain <%= link_to mod.domain.domain, domain_path(mod.domain) %>
       <% elsif mod.origin %>

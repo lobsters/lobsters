@@ -159,7 +159,7 @@ class User < ApplicationRecord
   validates :settings,
     length: {maximum: 16_777_215}
 
-  scope :active, -> { where(banned_at: nil, deleted_at: nil) }
+  scope :active, -> { where(banned_at: nil, deactivated_at: nil) }
   scope :moderators, -> {
     where("
       is_moderator = True OR
@@ -296,7 +296,7 @@ class User < ApplicationRecord
   end
 
   def ban_by_user_for_reason!(banner, reason)
-    notify = !deleted_at?
+    notify = !deactivated_at?
 
     User.transaction do
       self.state = "banned"
@@ -304,7 +304,7 @@ class User < ApplicationRecord
       self.banned_by_user_id = banner.id
       self.banned_reason = reason
 
-      delete!
+      deactivate!
 
       m = Moderation.new
       m.moderator_user_id = banner.id
@@ -414,7 +414,7 @@ class User < ApplicationRecord
     Keystore.put("user:#{id}:comments_deleted", comments.deleted.count)
   end
 
-  def delete!
+  def deactivate!
     User.transaction do
       # walks comments -> story -> merged stories; this is a rare event and likely
       # to be fixed in a redesign of the story merging db model:
@@ -434,7 +434,7 @@ class User < ApplicationRecord
       roll_session_token
 
       self.state = "deactivated" unless is_banned?
-      self.deleted_at = Time.current
+      self.deactivated_at = Time.current
       good_riddance?
       save!
     end
@@ -497,7 +497,7 @@ class User < ApplicationRecord
   end
 
   def is_active?
-    !(deleted_at? || is_banned?)
+    !(deactivated_at? || is_banned?)
   end
 
   # state implied by the legacy columns and created_at; `state` is being introduced in #1729
@@ -506,7 +506,7 @@ class User < ApplicationRecord
       "wiped"
     elsif is_banned?
       "banned"
-    elsif deleted_at?
+    elsif deactivated_at?
       "deactivated"
     elsif is_new?
       "new"
@@ -527,7 +527,7 @@ class User < ApplicationRecord
     banned_at?
   end
 
-  # user was deleted/banned before a server move, see lib/tasks/privacy_wipe
+  # user was deactivated/banned before a server move, see lib/tasks/privacy_wipe
   def is_wiped?
     password_digest == "*"
   end
@@ -624,7 +624,7 @@ class User < ApplicationRecord
     self.banned_at = nil
     self.banned_by_user_id = nil
     self.banned_reason = nil
-    self.deleted_at = nil
+    self.deactivated_at = nil
     self.state = is_new? ? "new" : "active"
     save!
 

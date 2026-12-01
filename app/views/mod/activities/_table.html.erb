@@ -30,11 +30,7 @@
                   on
                   <%= ma.item.comment.story.title %></a>
               <% elsif ma.item.user_id %>
-                <% if ma.item.user %>
-                  <%= link_to "User #{ma.item.user.username}", ma.item.user %>
-                <% else %>
-                  User <%= ma.item.user_id %> (Deleted)
-                <% end %>
+                <%= link_to "User #{ma.item.user.username}", ma.item.user %>
               <% elsif ma.item.tag %>
                 <%= link_to("Tag: #{ma.item.tag.tag}", ma.item.tag) %>
               <% elsif ma.item.category %>

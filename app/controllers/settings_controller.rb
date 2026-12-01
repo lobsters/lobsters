@@ -19,7 +19,7 @@ class SettingsController < ApplicationController
     end
 
     disown = params[:user][:disown] == "1"
-    @user.delete!
+    @user.deactivate!
     InactiveUser.disown_all_by_author!(@user) if disown
 
     Moderation.create!(

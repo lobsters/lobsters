@@ -52,7 +52,7 @@ RSpec.feature "Settings" do
         i_am_sure: 0, password: "pass", disown: 0
       }
 
-      expect(user.reload.deleted_at).to be_nil
+      expect(user.reload.deactivated_at).to be_nil
       expect(story.reload.user).to_not eq(inactive_user)
       expect(comment.reload.user).to_not eq(inactive_user)
     end
@@ -66,7 +66,7 @@ RSpec.feature "Settings" do
         i_am_sure: 1, password: "pass", disown: 0
       }
 
-      expect(user.reload.deleted_at).to_not be_nil
+      expect(user.reload.deactivated_at).to_not be_nil
       expect(story.reload.user).to_not eq(inactive_user)
       expect(comment.reload.user).to_not eq(inactive_user)
       expect(user.stories_submitted_count).to_not eq(0)

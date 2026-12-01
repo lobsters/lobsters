@@ -52,8 +52,9 @@ class CommentsController < ApplicationController
     if @comment.valid? && params[:preview].blank? && @comment.save
       @comment.current_vote = {vote: 1}
       @comment.story.touch(:last_comment_at)
+      @comment.story.merged_into_story&.touch(:last_comment_at)
       # not using .touch because the :touch on the parent_comment association will already touch the
-      # upated_at columns up the reply chain to the story once
+      # updated_at columns up the reply chain to the story once
       @comment.parent_comment&.update_column(:last_reply_at, Time.current)
       NotifyCommentJob.perform_later(@comment)
       render_created_comment(@comment)

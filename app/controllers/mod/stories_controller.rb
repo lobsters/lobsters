@@ -10,7 +10,7 @@ class Mod::StoriesController < Mod::ModController
   def edit
     @title = "Edit Story"
 
-    if @story.merged_into_story
+    if @story.merged?
       User.update_counters @story.user_id, karma: (@story.votes.count * -2)
     end
   end

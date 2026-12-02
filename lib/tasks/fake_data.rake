@@ -324,7 +324,7 @@ class FakeDataGenerator
     print "Merge Stories "
     5.times do
       print "."
-      story, second_story = stories.reject(&:merged_story_id).sample(2)
+      story, second_story = stories.reject(&:merged?).sample(2)
       break if second_story.nil?
       story.merged_story_id = second_story.id
       story.editing_from_suggestions = true

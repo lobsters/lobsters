@@ -452,6 +452,17 @@ describe Story do
     end
   end
 
+  describe "#merged?" do
+    it "is true for a merged story and false for a headline story" do
+      headline = create(:story)
+      merged = create(:story, merged_story_id: headline.id)
+
+      expect(merged).to be_merged
+      expect(headline.reload).not_to be_merged
+      expect(create(:story)).not_to be_merged
+    end
+  end
+
   describe "#already_posted_recently?" do
     it "returns true when trying to submit a URL that's been submitted w/o an anchor in it" do
       create(:story, url: "https://www.example.com/article.html")

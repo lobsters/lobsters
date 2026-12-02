@@ -32,7 +32,7 @@ class="story <%= story.current_upvoted? ? "upvoted" : "" %>
     </h2>
     <% if story.stories_count > 0 %>
       <span class="merge" role="img" aria-label="<%= story.stories_count + 1 %> stories merged"><%= story.stories_count + 1 %></span>
-    <% elsif story.merged_story_id %>
+    <% elsif story.merged? %>
       <span class="merge">merged</span>
     <% end %>
     <% if story.markeddown_description.present? %>

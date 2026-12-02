@@ -891,6 +891,10 @@ class Story < ApplicationRecord
     Keystore.increment_value_for("user:#{user_id}:stories_submitted")
   end
 
+  def merged?
+    merged_story_id.present?
+  end
+
   # unordered, use Comment.thread_sorted_comments for presenting threads
   def merged_comments
     return Comment.none unless id # unsaved Stories have no comments
@@ -1192,7 +1196,7 @@ class Story < ApplicationRecord
   # significant traffic, but do show referrer a few times so authors can find
   # their way back
   def send_referrer?
-    created_at && created_at > 1.hour.ago && merged_story_id.nil?
+    created_at && created_at > 1.hour.ago && !merged?
   end
 
   def set_domain_and_origin(domain_name)

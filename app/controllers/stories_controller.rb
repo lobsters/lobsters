@@ -141,7 +141,7 @@ class StoriesController < ApplicationController
   def show
     # @story was already loaded by track_story_reads for logged-in users
     @story ||= Story.where(short_id: params[:id]).first!
-    if @story.merged_into_story
+    if @story.merged?
       respond_to do |format|
         format.html {
           flash[:success] = "\"#{@story.title}\" has been merged into this story."
@@ -256,7 +256,7 @@ class StoriesController < ApplicationController
       return render plain: "can't find story", status: 400
     end
 
-    if @story.merged_into_story
+    if @story.merged?
       return render plain: "story has been merged", status: 400
     end
 
@@ -288,7 +288,7 @@ class StoriesController < ApplicationController
     error =
       if !(story = find_story)
         "Can't find story"
-      elsif story.merged_into_story
+      elsif story.merged?
         "Story has been merged"
       end
 
@@ -351,7 +351,7 @@ class StoriesController < ApplicationController
     error =
       if !(story = find_story)
         "Can't find story"
-      elsif story.merged_into_story
+      elsif story.merged?
         "Story has been merged"
       end
 

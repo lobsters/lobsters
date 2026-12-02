@@ -172,7 +172,7 @@ class StoriesController < ApplicationController
       return redirect_to(Routes.title_path(@story))
     end
 
-    @read_by_notifications = @user ? Comment.where(story_id: [@story.id] + @story.merged_stories.pluck(:id)).where(id: @user.notifications.read.of_comments) : []
+    @read_by_notifications = @user ? Comment.where(story_id: @story.topic_stories.ids).where(id: @user.notifications.read.of_comments) : []
 
     @title = @story.title
 
@@ -188,14 +188,14 @@ class StoriesController < ApplicationController
         ]
         @meta_tags << {property: "article:author", content: "https://#{@story.user.mastodon_instance}/@#{@story.user.mastodon_username}"} if @story.user.mastodon_username.present?
 
-        @merged_stories = [@story, @story.merged_stories.not_deleted(@user).mod_single_preload?(@user).for_presentation.includes(:votes)].flatten
+        @merged_stories = [@story, *@story.topic_stories.excluding(@story).not_deleted(@user).mod_single_preload?(@user).for_presentation.includes(:votes)]
         @comments = Comment.story_threads(@merged_stories).for_presentation.load_async
         load_user_votes
 
         render action: "show"
       }
       format.json {
-        @comments = Comment.story_threads([@story, *@story.merged_stories]).for_presentation.includes(:parent_comment)
+        @comments = Comment.story_threads(@story.topic_stories).for_presentation.includes(:parent_comment)
         render json: @story.as_json(with_comments: @comments)
       }
     end

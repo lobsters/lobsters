@@ -19,10 +19,8 @@ story_with_merges = story_without_merges.dup
 # dup doesn't copy associations or default timestamps
 story_with_merges.user = story_without_merges.user
 story_with_merges.created_at = story_without_merges.created_at
-# add merged stories
+# as if 2 stories are merged into it
 story_with_merges.stories_count = 2
-story_with_merges.merged_stories << story_without_merges
-story_with_merges.merged_stories << story_without_merges
 
 # for _storydetail
 merged_stories = [

@@ -343,7 +343,7 @@ class Story < ApplicationRecord
       is_deleted_previously_changed? ||
       is_moderated_previously_changed?
 
-    CommentRedirectCache.delete(merged_comments.pluck(:short_id))
+    CommentRedirectCache.delete(topic_comments.pluck(:short_id))
   end
 
   def check_already_posted_recently?
@@ -597,11 +597,11 @@ class Story < ApplicationRecord
     cpoints = if base < 0
       0
     else
-      merged_comments.where.not(user_id: user_id).sum("comments.score + 1").to_f * 0.5
+      topic_comments.where.not(user_id: user_id).sum("comments.score + 1").to_f * 0.5
     end
 
     # mix in any stories this one cannibalized
-    cpoints += merged_stories.map(&:score).inject(&:+).to_f
+    cpoints += topic_stories.excluding(self).sum(:score).to_f unless merged?
 
     # if a story has many comments but few votes, it's probably a bad story, so
     # cap the comment points at the number of upvotes
@@ -899,8 +899,16 @@ class Story < ApplicationRecord
     merged_into_story || self
   end
 
+  def topic_stories
+    return Story.none unless id
+
+    headline_id = merged_story_id || id
+    Story.where(id: headline_id).or(Story.where(merged_story_id: headline_id))
+      .order(Arel.sql("stories.merged_story_id is not null"), :id)
+  end
+
   # unordered, use Comment.thread_sorted_comments for presenting threads
-  def merged_comments
+  def topic_comments
     return Comment.none unless id # unsaved Stories have no comments
 
     Comment.joins(:story)
@@ -1184,7 +1192,7 @@ class Story < ApplicationRecord
   end
 
   def update_cached_columns
-    update_column :comments_count, merged_comments.active.count
+    update_column :comments_count, topic_comments.active.count
     headline.update_cached_columns if merged?
 
     update_column :hotness, calculated_hotness

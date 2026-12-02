@@ -55,9 +55,10 @@ describe Search do
   after(:all) do
     Vote.destroy_all
     @comments.each(&:destroy!)
-    @stories.flat_map(&:votes).each(&:destroy!)
     StoryText.where(id: @stories.map(&:id)).destroy_all
     @stories.each { |s| s.reload.destroy! }
+    Domain.delete_all
+    Keystore.delete_all
     @alice&.destroy!
     @bob&.destroy!
   end

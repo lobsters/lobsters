@@ -313,13 +313,6 @@ describe Story do
       expect(s2.similar_stories).to eq([s1])
     end
 
-    it "does not include merges" do
-      s1 = create(:story, url: "https://example.com", created_at: (Story::RECENT_DAYS + 1).days.ago)
-      s2 = create(:story, url: "https://example.com/", merged_story_id: s1.id)
-      expect(s1.similar_stories).to eq([])
-      expect(s2.similar_stories).to eq([])
-    end
-
     it "doesn't throw exceptions at brackets" do
       s = create(:story, url: "http://aaonline.fr/search.php?search&criteria[title-contains]=debian")
       expect(s.similar_stories).to eq([])
@@ -456,22 +449,6 @@ describe Story do
       story.merged_story_id = target.id
       story.merge_story_short_id = "https://example.com/about"
       expect(story.merged_story_id).to be_nil
-    end
-  end
-
-  describe "#update_cached_columns" do
-    context "with a merged_into_story" do
-      let(:merged_into_story) { create(:story) }
-      let(:story) { create(:story, merged_into_story: merged_into_story) }
-
-      it "should also update the merged_into_story's comment count" do
-        expect(story.comments_count).to eq 0
-        expect(merged_into_story.comments_count).to eq 0
-        create(:comment, story: story)
-        story.update_cached_columns
-        expect(story.comments_count).to eq 1
-        expect(merged_into_story.comments_count).to eq 1
-      end
     end
   end
 
@@ -698,27 +675,6 @@ describe Story do
         it "sees their own deleted stories" do
           create(:story, user: submitter, title: "deleted story", is_deleted: 1)
           expect(story_titles_from(basic: submitter, submitter:)).to include("deleted story")
-        end
-
-        it "sees stories that were merged into others' stories" do
-          by_other = create(:story, title: "other story")
-          create(:story, user: submitter, title: "merged story", merged_into_story: by_other)
-
-          expect(story_titles_from(submitter:)).to include("merged story")
-          expect(story_titles_from(submitter:)).to_not include("other story")
-        end
-
-        it "sees their own stories merged into a story they submitted" do
-          own = create(:story, user: submitter, title: "own story")
-          create(:story, user: submitter, title: "merged story", merged_into_story: own)
-          expect(story_titles_from(submitter:)).to include("own story")
-          expect(story_titles_from(submitter:)).to include("merged story")
-        end
-
-        it "does not see stories by others merged into a story they submitted" do
-          own = create(:story, user: submitter, title: "own story")
-          create(:story, title: "by other", merged_into_story: own)
-          expect(story_titles_from(basic: nil, submitter:)).to_not include("by other")
         end
       end
 

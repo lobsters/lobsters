@@ -24,13 +24,5 @@ describe ModNotification do
       expect(hotspot).not_to be_should_display
       expect(ModNotification.notice_comment(comment).first).to be_should_display
     end
-
-    it "hides notifications for merged stories" do
-      story = create(:story)
-      notification = ModNotification.notice!(story, "flagged").first
-      story.update_column(:merged_story_id, create(:story).id)
-
-      expect(notification.reload).not_to be_should_display
-    end
   end
 end

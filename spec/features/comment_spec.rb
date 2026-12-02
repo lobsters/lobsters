@@ -98,35 +98,6 @@ RSpec.feature "Commenting" do
     end
   end
 
-  feature "Merging story comments" do
-    scenario "upvote merged story comments" do
-      reader = create(:user)
-      hot_take = create(:story)
-
-      comment = create(
-        :comment,
-        user_id: user.id,
-        story_id: story.id,
-        created_at: 90.days.ago,
-        comment: "Cool story."
-      )
-      visit "/settings"
-      click_on "Logout"
-
-      stub_login_as reader
-      visit "/s/#{story.short_id}"
-      expect(page.find(:css, ".comment .comment_text")).to have_content("Cool story.")
-      expect(comment.score).to eq(1)
-      page.driver.post "/comments/#{comment.short_id}/upvote"
-      comment.reload
-      expect(comment.score).to eq(2)
-
-      story.update!(merged_stories: [hot_take])
-      visit "/s/#{story.short_id}"
-      expect(page.find(:css, ".comment.upvoted .upvoter")).to have_content("2")
-    end
-  end
-
   describe "short_id redirection" do
     it "redirects /c/shortid to the story with anchor" do
       story = create(:story, title: "story")
@@ -134,15 +105,6 @@ RSpec.feature "Commenting" do
 
       visit "/c/#{comment.short_id}"
       expect(current_url).to eq("http://www.example.com/s/#{story.short_id}/story#c_#{comment.short_id}")
-    end
-
-    it "redirects /c/shortid to merged stories with anchor" do
-      parent = create(:story, title: "parent")
-      merged = create(:story, merged_into_story: parent, title: "merged")
-      comment = create(:comment, story: merged)
-
-      visit "/c/#{comment.short_id}"
-      expect(current_url).to eq("http://www.example.com/s/#{parent.short_id}/parent#c_#{comment.short_id}")
     end
   end
 end

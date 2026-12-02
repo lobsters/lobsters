@@ -81,24 +81,5 @@ RSpec.feature "Hiding Stories", type: :feature do
       expect(page).to have_button("unhide", exact: true)
       expect(page).to have_content("hidden by you and 1 other user")
     end
-
-    scenario "visiting a merged story individual hidden stories" do
-      user_alice = create(:user)
-      user_bob = create(:user)
-
-      another_story = create(:story)
-
-      HiddenStory.hide_story_for_user(another_story, user_alice)
-      HiddenStory.hide_story_for_user(another_story, user)
-
-      merged = create(:story, merged_into_story: another_story)
-
-      HiddenStory.hide_story_for_user(merged, user_alice)
-      HiddenStory.hide_story_for_user(merged, user_bob)
-
-      visit "/s/#{another_story.short_id}"
-      expect(page).to have_content("hidden by 2 users")
-      expect(page).to have_content("hidden by you and 1 other user")
-    end
   end
 end

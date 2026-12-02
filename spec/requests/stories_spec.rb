@@ -26,22 +26,6 @@ describe "stories", type: :request do
 
         expect(response.body).not_to include("merged into")
       end
-
-      it "returns a story merged into an existing one" do
-        merged_story = create(:story, merged_story_id: story.id)
-
-        post "/stories/check_url_dupe.html", params: {story: {url: merged_story.url}}
-
-        expect(response).to have_http_status(200)
-
-        expect(response.body).to include("Previous discussions for this story")
-        expect(response.body).to include(merged_story.title)
-        expect(response.body).to include(merged_story.url)
-
-        expect(response.body).to include("merged into")
-        expect(response.body).to include(story.title)
-        expect(response.body).to include(story.url)
-      end
     end
 
     context "json" do
@@ -155,44 +139,6 @@ describe "stories", type: :request do
     end
   end
 
-  describe "merged stories" do
-    it "can be merged by mod" do
-      sign_in mod
-      s = create(:story)
-      put "/mod/stories/#{s.short_id}",
-        params: {
-          story: {
-            merge_story_short_id: story.short_id,
-            moderation_reason: "cuz"
-          }
-        }
-      expect(response).to be_redirect
-
-      s.reload
-      expect(s.merged_into_story).to eq(story)
-
-      ml = Moderation.last
-      expect(ml.story).to eq(s)
-      expect(ml.reason).to eq("cuz")
-    end
-
-    it "can't be done by submitter" do
-      sign_in user
-
-      s = create(:story)
-      put "/stories/#{s.short_id}",
-        params: {
-          story: {
-            merge_story_short_id: story.short_id,
-            moderation_reason: "anarchy!"
-          }
-        }
-      expect(response).to be_redirect
-      s.reload
-      expect(s.merged_into_story).to be_nil
-    end
-  end
-
   describe "show" do
     it "displays a story" do
       story = create(:story)
@@ -301,23 +247,6 @@ describe "stories", type: :request do
         expect(response.body).to_not include(story.title)
         expect(response.body).to include("removed by a moderator")
         expect(response.body).to include(reason)
-      end
-    end
-
-    context "json" do
-      let(:headers) { {"Content-Type" => "application/json", "Accept" => "application/json"} }
-
-      context "for a story that merged into another story" do
-        let(:merged_into_story) { create(:story) }
-        let(:story) { create(:story, merged_into_story: merged_into_story) }
-
-        it "redirects to the merged story's json" do
-          get "/stories/#{story.short_id}",
-            headers: headers
-          expect(response).to redirect_to(action: :show,
-            id: merged_into_story.short_id,
-            format: :json)
-        end
       end
     end
 

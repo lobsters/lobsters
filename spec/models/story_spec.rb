@@ -463,6 +463,22 @@ describe Story do
     end
   end
 
+  describe "#headline" do
+    it "is the story a merged story is merged into" do
+      headline = create(:story)
+      merged = create(:story, merged_story_id: headline.id)
+
+      expect(merged.headline).to eq(headline)
+    end
+
+    it "is the story itself when it is not merged" do
+      headline = create(:story)
+      create(:story, merged_story_id: headline.id)
+
+      expect(headline.headline).to eq(headline)
+    end
+  end
+
   describe "#already_posted_recently?" do
     it "returns true when trying to submit a URL that's been submitted w/o an anchor in it" do
       create(:story, url: "https://www.example.com/article.html")

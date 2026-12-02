@@ -895,6 +895,10 @@ class Story < ApplicationRecord
     merged_story_id.present?
   end
 
+  def headline
+    merged_into_story || self
+  end
+
   # unordered, use Comment.thread_sorted_comments for presenting threads
   def merged_comments
     return Comment.none unless id # unsaved Stories have no comments
@@ -905,7 +909,7 @@ class Story < ApplicationRecord
   end
 
   def merge_story_short_id
-    merged_into_story&.short_id
+    headline.short_id if merged?
   end
 
   def merge_story_short_id=(input)
@@ -1181,7 +1185,7 @@ class Story < ApplicationRecord
 
   def update_cached_columns
     update_column :comments_count, merged_comments.active.count
-    merged_into_story&.update_cached_columns
+    headline.update_cached_columns if merged?
 
     update_column :hotness, calculated_hotness
   end

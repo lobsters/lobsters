@@ -4,7 +4,7 @@
     <li>
       <a href="<%= story.url %>" target="_blank"><%= story.title %></a>
       <% if story.merged? %>
-        (merged into <a href="<%= story.merged_into_story.url %>" target="_blank"><%= story.merged_into_story.title %></a>)
+        (merged into <a href="<%= story.headline.url %>" target="_blank"><%= story.headline.title %></a>)
       <% end %>
       <%= story.user_is_author? ? "authored by" : "via" %>
       <%= styled_user_link story.user, story %>

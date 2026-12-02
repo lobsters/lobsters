@@ -96,13 +96,10 @@ class CommentsController < ApplicationController
       return redirect_to Routes.comment_target_path(Comment.find(params[:id]), true)
     end
 
-    story = Story.joins("join stories as s2 on stories.id = coalesce(s2.merged_story_id, s2.id) join comments on comments.story_id = s2.id")
-      .where(comments: {short_id: params[:id]})
-      .select(:short_id, :title)
-      .first
-    render plain: "can't find comment", status: 400 and return unless story
+    comment = Comment.find_by(short_id: params[:id])
+    render plain: "can't find comment", status: 400 and return unless comment
 
-    url = Routes.title_path(story, anchor: "c_#{params[:id]}")
+    url = Routes.comment_target_path(comment, true)
     CommentRedirectCache.write(params[:id], url)
     redirect_to url
   end

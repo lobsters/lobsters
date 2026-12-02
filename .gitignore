@@ -22,7 +22,6 @@ node_modules/
 vendor/bundle
 
 # compiled output
-coverage/
 public/assets
 public/application.js
 public/application.css

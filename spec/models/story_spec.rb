@@ -313,6 +313,16 @@ describe Story do
       expect(s2.similar_stories).to eq([s1])
     end
 
+    it "does not include stories merged into one topic" do
+      headline = create(:story)
+      first = create(:story, url: "https://example.com", created_at: (Story::RECENT_DAYS + 1).days.ago, merged_story_id: headline.id)
+      unrelated = create(:story, url: "https://example.com/#unrelated", created_at: (Story::RECENT_DAYS + 1).days.ago)
+      repost = create(:story, url: "https://example.com/", merged_story_id: headline.id)
+
+      expect(first.reload.similar_stories).to eq([unrelated])
+      expect(repost.reload.similar_stories).to eq([unrelated])
+    end
+
     it "doesn't throw exceptions at brackets" do
       s = create(:story, url: "http://aaonline.fr/search.php?search&criteria[title-contains]=debian")
       expect(s.similar_stories).to eq([])

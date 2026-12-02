@@ -91,6 +91,11 @@ class Story < ApplicationRecord
     end
   }
   scope :unmerged, -> { where(merged_story_id: nil) }
+  scope :outside_topic_of, ->(story) {
+    headline_id = story.merged_story_id || story.id
+    # an unsaved story can't be part of a topic
+    headline_id ? where.not(id: headline_id).where("merged_story_id is null or merged_story_id != ?", headline_id) : all
+  }
   scope :positive_ranked, -> { where("score >= 0") }
   scope :low_scoring, ->(max = 5) { where("score < ?", max) }
   scope :front_page, -> { hottest.limit(StoriesPaginator::STORIES_PER_PAGE) }
@@ -502,16 +507,8 @@ class Story < ApplicationRecord
     return Story.none if url.blank?
 
     @_similar_stories ||= Story.find_similar_by_url(url).order(id: :desc)
-    # do not include this story itself or any story merged into it
-    if id?
-      @_similar_stories = @_similar_stories.where.not(id: id)
-        .where("merged_story_id is null or merged_story_id != ?", id)
-    end
-    # do not include the story this one is merged into
-    if merged_story_id?
-      @_similar_stories = @_similar_stories.where.not(id: merged_story_id)
-    end
-    @_similar_stories
+    @_similar_stories = @_similar_stories.where.not(id: id) if id?
+    @_similar_stories = @_similar_stories.outside_topic_of(self)
   end
 
   def public_similar_stories(user)

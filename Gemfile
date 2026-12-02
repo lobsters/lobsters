@@ -80,6 +80,7 @@ group :test, :development do
   gem "standard-performance"
   gem "standard-rails"
   gem "super_diff"
+  gem "turbo_tests"
   gem "vcr"
   gem "webmock" # used to support vcr
 end

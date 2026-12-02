@@ -23,18 +23,18 @@ development:
 test:
   primary:
     <<: *sqlite3
-    database: db/test/primary.sqlite3
+    database: db/test<%= ENV["TEST_ENV_NUMBER"] %>/primary.sqlite3
   cache:
     <<: *sqlite3
-    database: db/test/cache.sqlite3
+    database: db/test<%= ENV["TEST_ENV_NUMBER"] %>/cache.sqlite3
     migrations_paths: db/test/cache_migrate
   queue:
     <<: *sqlite3
-    database: db/test/queue.sqlite3
+    database: db/test<%= ENV["TEST_ENV_NUMBER"] %>/queue.sqlite3
     migrations_paths: db/test/queue_migrate
   rack_attack:
     <<: *sqlite3
-    database: db/test/rack_attack.sqlite3
+    database: db/test<%= ENV["TEST_ENV_NUMBER"] %>/rack_attack.sqlite3
     migrations_paths: db/test/rack_attack_migrate
 
 production:

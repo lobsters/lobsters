@@ -1,3 +1,5 @@
+raise "Update the test section of config/database.yml from config/database.yml.sample to add TEST_ENV_NUMBER" unless File.read("#{__dir__}/../config/database.yml").include?("TEST_ENV_NUMBER")
+
 # Enable ruby deprecation warnings in the test suite
 Warning[:deprecated] = true
 

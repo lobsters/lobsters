@@ -361,7 +361,8 @@ class HomeController < ApplicationController
   end
 
   def paginate(scope)
-    StoriesPaginator.new(scope, page, @user).get
+    stories = scope.limit(Story::PER_PAGE + 1).offset((page - 1) * Story::PER_PAGE).for_presentation.hydrate(@user).to_a
+    [stories.first(Story::PER_PAGE), stories.size > Story::PER_PAGE]
   end
 
   def get_from_cache(opts = {}, &)

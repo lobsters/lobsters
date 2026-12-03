@@ -95,7 +95,7 @@ class="story <%= story.current_upvoted? ? "upvoted" : "" %>
         <% if !story.is_gone? && @user %>
           <% if @user && story.current_flagged? %>
             <%= divider_tag %><a class="flagger">unflag (<%=
-              Vote::STORY_REASONS[story.current_vote[:reason]].to_s.downcase %>)</a>
+              Vote::STORY_REASONS[story.current_vote_reason].to_s.downcase %>)</a>
           <% elsif @user && @user.can_flag?(story) %>
             <%= divider_tag %>
             <span class="dropdown_parent">

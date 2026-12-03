@@ -913,6 +913,31 @@ describe Story do
     end
   end
 
+  describe ".hydrate" do
+    it "selects the user's vote, hide and save of each story" do
+      user = create(:user)
+      voted, flagged, hidden, saved = create_list(:story, 4)
+      Vote.on(vote: 1, user:, story: voted)
+      Vote.on(vote: -1, user:, story: flagged, reason: "O")
+      HiddenStory.hide_story_for_user(hidden, user)
+      SavedStory.save_story_for_user(saved.id, user.id)
+
+      stories = Story.where(id: [voted, flagged, hidden, saved]).order(:id).hydrate(user)
+
+      expect(stories.map(&:current_upvoted?)).to eq([true, false, false, false])
+      expect(stories.map(&:current_vote)).to eq([1, -1, nil, nil])
+      expect(stories.map(&:current_vote_reason)).to eq(["", "O", nil, nil])
+      expect(stories.map(&:is_hidden_by_cur_user)).to eq([false, false, true, false])
+      expect(stories.map(&:is_saved_by_cur_user)).to eq([false, false, false, true])
+    end
+
+    it "selects nothing for a visitor" do
+      story = create(:story)
+
+      expect(Story.hydrate(nil).sole).to have_attributes(id: story.id, current_vote: nil, is_hidden_by_cur_user: false)
+    end
+  end
+
   describe ".title_maximum_length" do
     subject { Story::TITLE_MAX_LENGTH }
 

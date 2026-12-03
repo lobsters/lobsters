@@ -17,7 +17,7 @@ RSpec.feature "Reading Homepage", type: :feature do
 
       stub_login_as user
 
-      stub_const "StoriesPaginator::STORIES_PER_PAGE", 3
+      stub_const "Story::PER_PAGE", 3
 
       create(:story, title: "story 1", created_at: 3.hours.ago)
       create(:story, title: "story 2", created_at: 3.hours.ago)

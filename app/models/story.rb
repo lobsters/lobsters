@@ -67,6 +67,18 @@ class Story < ApplicationRecord
   scope :mod_preload?, ->(user) {
     user.try(:is_moderator?) ? preload(:suggested_taggings, :suggested_titles) : all
   }
+  scope :hydrate, ->(user) {
+    next all unless user
+
+    vote = Vote.where("votes.story_id = stories.id").where(user:, comment_id: nil)
+    select(
+      arel_table[Arel.star],
+      vote.select(:vote).arel.as("current_vote"),
+      vote.select(:reason).arel.as("current_vote_reason"),
+      HiddenStory.by(user).where("hidden_stories.story_id = stories.id").arel.exists.as("is_hidden_by_cur_user"),
+      SavedStory.by(user).where("saved_stories.story_id = stories.id").arel.exists.as("is_saved_by_cur_user")
+    )
+  }
   scope :mod_single_preload?, ->(user) {
     user.try(:is_moderator?) ? preload(:suggested_taggings, :suggested_titles, hidings: :user, votes: :user) : all
   }
@@ -98,7 +110,7 @@ class Story < ApplicationRecord
   }
   scope :positive_ranked, -> { where("score >= 0") }
   scope :low_scoring, ->(max = 5) { where("score < ?", max) }
-  scope :front_page, -> { hottest.limit(StoriesPaginator::STORIES_PER_PAGE) }
+  scope :front_page, -> { hottest.limit(PER_PAGE) }
   scope :hottest, ->(user = nil, exclude_tags = nil) {
     base(user).not_hidden_by(user)
       .filter_tags(exclude_tags || [])
@@ -266,6 +278,9 @@ class Story < ApplicationRecord
   # users needed to make story suggestions go live
   SUGGESTION_QUORUM = 2
 
+  # stories on a page of a list
+  PER_PAGE = 25
+
   # let a hot story linger for this many seconds
   HOTNESS_WINDOW = 60 * 60 * 22
 
@@ -275,9 +290,14 @@ class Story < ApplicationRecord
   # Dingbats, emoji, and other graphics https://www.unicode.org/charts/
   GRAPHICS_RE = /[\u{0000}-\u{001F}\u{2190}\u{2192}-\u{27BF}\u{1F000}-\u{1F9FF}]/
 
-  attr_accessor :current_vote, :editing_from_suggestions, :editor, :fetching_ip,
-    :is_hidden_by_cur_user, :latest_comment_id, :is_saved_by_cur_user, :moderation_reason,
+  attr_accessor :editing_from_suggestions, :editor, :fetching_ip,
+    :latest_comment_id, :moderation_reason,
     :new_user_acculturation_error, :previewing, :tags_was
+
+  attribute :current_vote, :integer
+  attribute :current_vote_reason, :string
+  attribute :is_hidden_by_cur_user, :boolean, default: false
+  attribute :is_saved_by_cur_user, :boolean, default: false
   attr_writer :fetched_response
 
   before_validation :assign_initial_attributes, on: :create
@@ -467,11 +487,11 @@ class Story < ApplicationRecord
 
   # current_vote is the vote loaded for the currently-viewing user
   def current_flagged?
-    current_vote.try(:[], :vote) == -1
+    current_vote == -1
   end
 
   def current_upvoted?
-    current_vote.try(:[], :vote) == 1
+    current_vote == 1
   end
 
   def negativity_class

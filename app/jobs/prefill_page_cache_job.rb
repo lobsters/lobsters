@@ -10,8 +10,8 @@ class PrefillPageCacheJob < ApplicationJob
   end
 
   def paths
-    hottest, _ = StoriesPaginator.new(Story.hottest(nil, []), 1, nil).get
-    active, _ = StoriesPaginator.new(Story.active(nil, []), 1, nil).get
+    hottest = Story.front_page
+    active = Story.active(nil).limit(Story::PER_PAGE)
 
     %w[/ /active /recent /comments /newest /users] +
       (hottest + active).uniq.map { |s| Routes.title_path s }

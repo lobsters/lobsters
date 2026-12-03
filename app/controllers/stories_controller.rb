@@ -129,7 +129,7 @@ class StoriesController < ApplicationController
     @story.user_id = @user.id
     @story.previewing = true
 
-    @story.current_vote = Vote.new(vote: 1)
+    @story.current_vote = 1
     @story.score = 1
 
     @story.valid?
@@ -486,7 +486,9 @@ class StoriesController < ApplicationController
 
   def load_user_votes
     if @user
-      @story.current_vote = Vote.find_by(user: @user, story: @story, comment: nil)
+      vote = Vote.find_by(user: @user, story: @story, comment: nil)
+      @story.current_vote = vote&.vote
+      @story.current_vote_reason = vote&.reason
 
       @story.is_hidden_by_cur_user = @story.is_hidden_by_user?(@user)
       @story.is_saved_by_cur_user = @story.is_saved_by_user?(@user)

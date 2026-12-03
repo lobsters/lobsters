@@ -189,7 +189,7 @@ describe HomeController do
     let!(:old_story) { create(:story, created_at: 10.days.ago, updated_at: 10.days.ago) }
     let(:recent_stories) do
       # Create descending by score so they are sorted in this order from controller
-      num = StoriesPaginator::STORIES_PER_PAGE + 5
+      num = Story::PER_PAGE + 5
       Array.new(num) { |n| create :story, score: (num - n) }
     end
 
@@ -278,7 +278,7 @@ describe HomeController do
           title: "RSS 2.0 - Top Stories of the Past Week",
           href: "/top/1w.rss"
         )
-        expect(@controller.view_assigns["stories"]).to include(recent_stories[StoriesPaginator::STORIES_PER_PAGE + 1])
+        expect(@controller.view_assigns["stories"]).to include(recent_stories[Story::PER_PAGE + 1])
         expect(@controller.view_assigns["stories"]).not_to include(old_story)
       end
     end
@@ -292,7 +292,7 @@ describe HomeController do
         expect(response).to be_successful
         expect(response.content_type).to include("application/rss+xml")
         expect(@controller.view_assigns["title"]).to eq("Top Stories of the Past Week")
-        expect(@controller.view_assigns["stories"]).to include(recent_stories[StoriesPaginator::STORIES_PER_PAGE + 1])
+        expect(@controller.view_assigns["stories"]).to include(recent_stories[Story::PER_PAGE + 1])
         expect(@controller.view_assigns["stories"]).not_to include(old_story)
       end
     end

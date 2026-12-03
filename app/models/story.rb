@@ -913,14 +913,23 @@ class Story < ApplicationRecord
       .or(Story.where('"story"."id" = ?', id))
   end
 
-  def merge_story_short_id
-    headline.short_id if merged?
+  def merge_into(headline)
+    self.merged_story_id = headline.id
+  end
+
+  def unmerge
+    self.merged_story_id = nil
   end
 
   def merge_story_short_id=(input)
     route = Routes.recognize(input)
     short_id = route[:story_id] || (route[:id] if route[:controller] == "stories") || input
-    self.merged_story_id = Story.where(short_id: short_id).pick(:id)
+    headline = Story.find_by(short_id: short_id)
+    headline ? merge_into(headline) : unmerge
+  end
+
+  def merge_story_short_id
+    headline.short_id if merged?
   end
 
   def record_initial_upvote

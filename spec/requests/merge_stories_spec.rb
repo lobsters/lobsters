@@ -4,7 +4,7 @@ describe "merged stories", type: :request do
   let(:user) { create(:user) }
   let(:mod) { create(:user, :moderator) }
   let(:story) { create(:story, title: "A comonad is like tapas") }
-  let!(:merged_story) { create(:story, title: "Hot take", merged_story_id: story.id) }
+  let!(:merged_story) { create(:story, :merged, title: "Hot take", merged_into: story) }
 
   def page
     Nokogiri::HTML(response.body)

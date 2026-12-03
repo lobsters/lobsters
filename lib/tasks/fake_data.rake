@@ -326,7 +326,7 @@ class FakeDataGenerator
       print "."
       story, second_story = stories.reject(&:merged?).sample(2)
       break if second_story.nil?
-      story.merged_story_id = second_story.id
+      story.merge_into(second_story)
       story.editing_from_suggestions = true
       story.moderation_reason = Faker::Lorem.sentence(word_count: 5)
       story.tags_was = story.tags.to_a

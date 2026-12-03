@@ -18,6 +18,17 @@ FactoryBot.define do
       end
     end
 
+    trait :merged do
+      transient do
+        merged_into { nil }
+      end
+
+      after(:create) do |story, evaluator|
+        story.merge_into(evaluator.merged_into || create(:story))
+        story.save!
+      end
+    end
+
     trait :deleted do
       is_deleted { true }
       editor { user }

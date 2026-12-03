@@ -1,10 +1,8 @@
-<%# locals: (comment:, force_open: false, show_tree_lines: false, show_story: false, was_merged: false, is_unread: false, show_folder_control: true, show_hotspot_terms: false, collection_thread: nil, comment_counter: nil, comment_iteration: nil, story: nil, ribbon: nil) -%>
+<%# locals: (comment:, force_open: false, show_tree_lines: false, show_story: false, is_unread: false, show_folder_control: true, show_hotspot_terms: false, collection_thread: nil, comment_counter: nil, comment_iteration: nil, story: nil, ribbon: nil) -%>
 <%
   if collection_thread # rendered as a collection by comments/_threads
     # show "on: <title>" for comments from merged stories
     show_story = story.try(:id) != comment.story_id
-    # show merge icon only on story page when merged
-    was_merged = story && (story.id != comment.story_id)
     is_unread = ribbon&.is_unread?(comment) && @read_by_notifications.exclude?(comment.id)
   end
 %>
@@ -13,7 +11,6 @@
   # force_open: this comment is allowed to collapse
   # show_tree_lines: render collapse button (misnamed?)
   # show_story: show "on: story title" end of byline
-  # was_merged: show merged icon start of byline
   # is_unread: show (unread) in byline
   # show_folder_control: whether to display the control to hide the comment
 %>
@@ -58,10 +55,6 @@
 
   <div class="details">
     <div class="byline">
-      <% if was_merged %>
-        <span class="merge" aria-label="Merged"></span>
-      <% end %>
-
       <span class="<%= @showing_user == comment.user ? "showing-user-comment" : nil %>">
         <%= inline_avatar_for @user, comment.user %>
         <%= styled_user_link comment.user, comment %>

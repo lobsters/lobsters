@@ -16,7 +16,7 @@ SitemapGenerator::Sitemap.create do
   add newest_path, changefreq: "always", priority: 1
   add comments_path, changefreq: "always", priority: 1
 
-  Story.order("id desc").find_each do |story|
+  Story.visible_to(nil).order("id desc").find_each do |story|
     lastmod = story.last_comment_at || story.created_at
 
     changefreq = "monthly"

@@ -14,5 +14,7 @@ describe "short id routing" do
     expect(post("/stories/a%7Bb/upvote")).not_to be_routable
     expect(get("/messages/a~b")).not_to be_routable
     expect(get("/invitations/a%27b")).not_to be_routable
+    expect(get("/hats/a~b/edit")).not_to be_routable
+    expect(get("/mod/mails/a%00b")).not_to be_routable
   end
 end

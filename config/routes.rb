@@ -14,6 +14,7 @@ Rails.application.routes.draw do
       category_name: Category::CATEGORY_FORMAT,
       code: Utils::RANDOM_STR_FORMAT,
       domain_name: /([^\/]+?)(?=\.json|\.rss|$|\/)/, # match example.com but not example.com.rss
+      id: Utils::RANDOM_STR_FORMAT,
       identifier: /(.+)(?=\.json|\.rss|$|\/)/, # match github.com/user but not github.com/user.rss
       invitation_code: Utils::RANDOM_STR_FORMAT,
       length: IntervalHelper::TIME_INTERVAL_FORMAT,
@@ -106,8 +107,8 @@ Rails.application.routes.draw do
     get "/stories/url/latest" => "story_urls#latest"
 
     get "/stories/new" => "stories#new", :as => "new_story"
-    get "/stories/:id" => "stories#show", :as => "story", :format => /html|json/, :constraints => {id: Utils::RANDOM_STR_FORMAT}
-    resources :stories, except: [:index, :new, :show], constraints: {id: Utils::RANDOM_STR_FORMAT} do
+    get "/stories/:id" => "stories#show", :as => "story", :format => /html|json/
+    resources :stories, except: [:index, :new, :show] do
       get "/stories/:short_id", to: redirect("/s/%{short_id}")
       post "upvote"
       post "flag"
@@ -127,7 +128,7 @@ Rails.application.routes.draw do
 
     get "/comments/rss", to: redirect("/comments.rss")
     get "/comments" => "comments#index", :format => /html|rss/
-    resources :comments, except: [:index, :new, :destroy], constraints: {id: Utils::RANDOM_STR_FORMAT} do
+    resources :comments, except: [:index, :new, :destroy] do
       member do
         get "/comments/:id" => "comments#redirect_from_short_id"
         get "reply"
@@ -146,7 +147,7 @@ Rails.application.routes.draw do
     get "/messages" => "messages#index", :format => /html|json/
     post "/messages/batch_delete" => "messages#batch_delete",
       :as => "batch_delete_messages"
-    resources :messages, except: %i[new edit update], constraints: {id: Utils::RANDOM_STR_FORMAT} do
+    resources :messages, except: %i[new edit update] do
       post "keep_as_new"
       post "mod_note"
     end
@@ -155,15 +156,13 @@ Rails.application.routes.draw do
     get "/inbox/all(/page/:page)" => "inbox#all", :as => "inbox_all", :format => /html|json/
     get "/inbox/unread" => "inbox#unread", :format => /html|json/
 
-    constraints id: Utils::RANDOM_STR_FORMAT do
-      get "/c/:id.json" => "comments#show_short_id", :format => "json"
-      get "/c/:id" => "comments#redirect_from_short_id", :as => "comment_short_id"
+    get "/c/:id.json" => "comments#show_short_id", :format => "json"
+    get "/c/:id" => "comments#redirect_from_short_id", :as => "comment_short_id"
 
-      # deprecated
-      get "/s/:story_id/:title/comments/:id" => "comments#redirect_from_short_id"
+    # deprecated
+    get "/s/:story_id/:title/comments/:id" => "comments#redirect_from_short_id"
 
-      get "/s/:id/(:title)" => "stories#show", :as => "story_short_id", :format => /html|json/
-    end
+    get "/s/:id/(:title)" => "stories#show", :as => "story_short_id", :format => /html|json/
 
     get "/users" => "users#tree", :as => "users_tree"
     get "/~:username" => "users#show", :as => "user", :format => /html|json/
@@ -246,7 +245,7 @@ Rails.application.routes.draw do
         post :reject
       end
     end
-    resources :hats, only: %i[index edit], constraints: {id: Utils::RANDOM_STR_FORMAT} do
+    resources :hats, only: %i[index edit] do
       member do
         get :doff
         post :doff_by_user
@@ -259,7 +258,7 @@ Rails.application.routes.draw do
     get "/moderations/page/:page" => "moderations#index"
     get "/moderators" => "users#tree", :moderators => true
 
-    resources :mod_mails, only: [:index, :show], constraints: {id: Utils::RANDOM_STR_FORMAT}
+    resources :mod_mails, only: [:index, :show]
     resources :mod_mail_messages, only: :create
 
     namespace :mod do
@@ -275,17 +274,17 @@ Rails.application.routes.draw do
       post "notes" => "notes#create"
 
       # site data
-      resources :comments, only: [:destroy], constraints: {id: Utils::RANDOM_STR_FORMAT}
+      resources :comments, only: [:destroy]
       resources :domains, param: :domain_name, only: [:create, :edit, :update]
       patch "/domains_ban/:domain_name" => "domains_ban#update", :as => "ban_domain"
       post "/domains_ban/:domain_name" => "domains_ban#create_and_ban", :as => "create_and_ban_domain"
       resources :origins, param: :identifier, only: %i[edit]
       patch "/origins_ban/:identifier" => "origins_ban#update", :as => "ban_origin"
       post "/origins_ban/:identifier" => "origins_ban#create_and_ban", :as => "create_and_ban_origin"
-      resources :mails, except: [:destroy], as: "mod_mails", constraints: {id: Utils::RANDOM_STR_FORMAT}
+      resources :mails, except: [:destroy], as: "mod_mails"
       resources :mail_messages, only: :create, as: "mod_mail_messages"
       resources :reparents, only: [:new, :create]
-      resources :stories, only: [:edit, :update], constraints: {id: Utils::RANDOM_STR_FORMAT} do
+      resources :stories, only: [:edit, :update] do
         patch "undelete"
         patch "destroy"
       end

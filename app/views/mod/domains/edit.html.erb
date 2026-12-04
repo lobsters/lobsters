@@ -4,7 +4,7 @@
   <%= form_with model: [:mod, @domain] do |f| %>
     <%= errors_for @domain %>
 
-    <%= hidden_field_tag :new_domain, @domain.domain || params[:id] %>
+    <%= hidden_field_tag :new_domain, @domain.domain || params[:domain_name] %>
     <div class="boxline">
       <%= f.label :selector, "Origin selector" %>
       <%= f.text_field :selector, autocapitalize: :off %>

@@ -2,7 +2,7 @@ class Mod::DomainsBanController < Mod::ModController
   before_action :find_or_initialize_domain
 
   def create_and_ban
-    @domain = Domain.new(domain: params[:id])
+    @domain = Domain.new(domain: params[:domain_name])
     @domain.ban_by_user_for_reason!(@user, domain_params[:banned_reason])
     flash[:success] = "Domain created and banned. Real short run."
     redirect_to domain_path(@domain)
@@ -32,6 +32,6 @@ class Mod::DomainsBanController < Mod::ModController
   end
 
   def find_or_initialize_domain
-    @domain = Domain.find_or_initialize_by(domain: params[:id])
+    @domain = Domain.find_or_initialize_by(domain: params[:domain_name])
   end
 end

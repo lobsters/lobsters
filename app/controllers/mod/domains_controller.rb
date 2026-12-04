@@ -15,7 +15,7 @@ class Mod::DomainsController < Mod::ModController
   end
 
   def edit
-    @title = "Edit Domain #{params[:id]}"
+    @title = "Edit Domain #{params[:domain_name]}"
     @title_h1 = false
   end
 
@@ -36,7 +36,7 @@ class Mod::DomainsController < Mod::ModController
   end
 
   def find_or_initialize_domain
-    @domain = Domain.find_or_initialize_by(domain: params[:id])
+    @domain = Domain.find_or_initialize_by(domain: params[:domain_name])
   end
 
   def path_of_form(domain)

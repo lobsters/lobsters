@@ -49,7 +49,7 @@
     </span>
   <% end %>
 
-  <%= form_with model: @domain, url: @domain.new_record? ? mod_create_and_ban_domain_path(id: @domain.domain) : mod_ban_domain_path(id: @domain.domain) do |f| %>
+  <%= form_with model: @domain, url: @domain.new_record? ? mod_create_and_ban_domain_path(domain_name: @domain.domain) : mod_ban_domain_path(domain_name: @domain.domain) do |f| %>
     <%= hidden_field_tag :new_domain, @domain.new_record? %>
 
     <div class="boxline">

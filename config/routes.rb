@@ -1,6 +1,3 @@
-DOMAINS_IDENTIFIER = /([^\/]+?)(?=\.json|\.rss|$|\/)/ # match example.com but not example.com.rss
-ORIGINS_IDENTIFIER = /(.+)(?=\.json|\.rss|$|\/)/ # match github.com/user but not github.com/user.rss
-
 Rails.application.routes.draw do
   root to: "home#index",
     protocol: (Rails.application.config.force_ssl ? "https://" : "http://"),
@@ -13,6 +10,8 @@ Rails.application.routes.draw do
     # And then also routes have to dig around in model internals to copy into constraints so Rails
     # doesn't route garbage, this is also called convention over configuration.
     constraints: {
+      domain_name: /([^\/]+?)(?=\.json|\.rss|$|\/)/, # match example.com but not example.com.rss
+      identifier: /(.+)(?=\.json|\.rss|$|\/)/, # match github.com/user but not github.com/user.rss
       user: UsernameAttribute::VALID_USERNAME,
       username: UsernameAttribute::VALID_USERNAME
     } do
@@ -78,20 +77,16 @@ Rails.application.routes.draw do
     get "/t/:tag" => "home#multi_tag", :as => "multi_tag", :format => /html|json|rss/
     get "/t/:tag/page/:page" => "home#multi_tag", :format => /html|json|rss/
 
-    constraints id: DOMAINS_IDENTIFIER do
-      get "/domain/:id(.:format)", to: redirect("/domains/%{id}"), format: /html|json|rss/
-      get "/domain/:id/page/:page", to: redirect("/domains/%{id}/page/%{page}")
-      get "/domains/:id(.:format)" => "home#for_domain", :as => "domain", :format => /html|json|rss/
-      get "/domains/:id/page/:page" => "home#for_domain", :format => /html|json|rss/
-      get "/domains/:id/origins" => "origins#for_domain", :as => "domain_origins"
-      get "/domains/:id/:author", to: redirect("/origins/%{id}/%{author}")
-      get "/domain/:domain/:identifier(.:format)", to: redirect("/domains/%{domain}/%{identifier}"), format: /html|json|rss/
-      get "/domain/:domain/:identifier/page/:page", to: redirect("/domains/%{domain}/%{identifier}/page/%{page}")
-    end
+    get "/domain/:domain_name(.:format)", to: redirect("/domains/%{domain_name}"), format: /html|json|rss/
+    get "/domain/:domain_name/page/:page", to: redirect("/domains/%{domain_name}/page/%{page}")
+    get "/domains/:domain_name(.:format)" => "home#for_domain", :as => "domain", :format => /html|json|rss/
+    get "/domains/:domain_name/page/:page" => "home#for_domain", :format => /html|json|rss/
+    get "/domains/:domain_name/origins" => "origins#for_domain", :as => "domain_origins"
+    get "/domains/:domain_name/:author", to: redirect("/origins/%{domain_name}/%{author}")
+    get "/domain/:domain_name/:author(.:format)", to: redirect("/domains/%{domain_name}/%{author}"), format: /html|json|rss/
+    get "/domain/:domain_name/:author/page/:page", to: redirect("/domains/%{domain_name}/%{author}/page/%{page}")
 
-    constraints identifier: ORIGINS_IDENTIFIER do
-      get "/origins/:identifier(.:format)" => "home#for_origin", :as => "origin", :format => /html|json|rss/
-    end
+    get "/origins/:identifier(.:format)" => "home#for_origin", :as => "origin", :format => /html|json|rss/
 
     get "/search" => "search#index"
     get "/search/:q" => "search#index"
@@ -268,16 +263,12 @@ Rails.application.routes.draw do
 
       # site data
       resources :comments, only: [:destroy]
-      constraints id: DOMAINS_IDENTIFIER do
-        resources :domains, only: [:create, :edit, :update]
-        patch "/domains_ban/:id" => "domains_ban#update", :as => "ban_domain"
-        post "/domains_ban/:id" => "domains_ban#create_and_ban", :as => "create_and_ban_domain"
-      end
-      constraints identifier: ORIGINS_IDENTIFIER do
-        resources :origins, param: :identifier, only: %i[edit]
-        patch "/origins_ban/:identifier" => "origins_ban#update", :as => "ban_origin"
-        post "/origins_ban/:identifier" => "origins_ban#create_and_ban", :as => "create_and_ban_origin"
-      end
+      resources :domains, param: :domain_name, only: [:create, :edit, :update]
+      patch "/domains_ban/:domain_name" => "domains_ban#update", :as => "ban_domain"
+      post "/domains_ban/:domain_name" => "domains_ban#create_and_ban", :as => "create_and_ban_domain"
+      resources :origins, param: :identifier, only: %i[edit]
+      patch "/origins_ban/:identifier" => "origins_ban#update", :as => "ban_origin"
+      post "/origins_ban/:identifier" => "origins_ban#create_and_ban", :as => "create_and_ban_origin"
       resources :mails, except: [:destroy], as: "mod_mails"
       resources :mail_messages, only: :create, as: "mod_mail_messages"
       resources :reparents, only: [:new, :create]

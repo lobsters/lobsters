@@ -5,6 +5,7 @@ module IntervalHelper
                     "w" => "Week",
                     "m" => "Month",
                     "y" => "Year"}.freeze
+  TIME_INTERVAL_FORMAT = /\d+[#{TIME_INTERVALS.keys.join}]/
 
   def self.interval_start(length)
     length[:dur].public_send(length[:intv].downcase).ago

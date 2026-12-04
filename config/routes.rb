@@ -16,8 +16,10 @@ Rails.application.routes.draw do
       domain_name: /([^\/]+?)(?=\.json|\.rss|$|\/)/, # match example.com but not example.com.rss
       identifier: /(.+)(?=\.json|\.rss|$|\/)/, # match github.com/user but not github.com/user.rss
       invitation_code: Utils::RANDOM_STR_FORMAT,
+      length: IntervalHelper::TIME_INTERVAL_FORMAT,
       message_id: Utils::RANDOM_STR_FORMAT,
       page: /\d+/,
+      period: IntervalHelper::TIME_INTERVAL_FORMAT,
       short_id: Utils::RANDOM_STR_FORMAT,
       story_id: Utils::RANDOM_STR_FORMAT,
       tag: /#{Tag::TAG_FORMAT}(,#{Tag::TAG_FORMAT})*/o,

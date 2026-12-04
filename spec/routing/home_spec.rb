@@ -58,6 +58,12 @@ describe "home routing" do
       expect(get("/top/1w/page/2")).to route_to("home#top", length: "1w", page: "2", format: nil)
     end
 
+    it "doesn't route junk lengths" do
+      expect(get("/top/1x")).not_to be_routable
+      expect(get("/top/w")).not_to be_routable
+      expect(get("/top/1w%00")).not_to be_routable
+    end
+
     it "generates the correct path for paginated top stories" do
       expect(url_for(controller: "home", action: "top", length: "1w", page: 2, only_path: true)).to eq("/top/1w/page/2")
     end

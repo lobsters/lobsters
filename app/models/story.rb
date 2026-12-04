@@ -13,6 +13,7 @@ class Story < ApplicationRecord
     foreign_key: "merged_story_id",
     inverse_of: :merged_into_story,
     dependent: :nullify
+  belongs_to :topic, optional: true
   has_many :taggings,
     autosave: true,
     dependent: :destroy # tests fail if :restrict_with_exception
@@ -303,7 +304,9 @@ class Story < ApplicationRecord
   before_validation :assign_initial_attributes, on: :create
   before_save :log_moderation
   before_save :fix_bogus_chars
+  after_create :create_own_topic
   after_create :mark_submitter, :record_initial_upvote
+  after_update :destroy_emptied_topic, if: :saved_change_to_topic_id?
   after_save :bust_comment_redirect_cache, :recreate_links, :update_cached_columns
   after_commit :enqueue_sync_story_text, on: [:create, :update]
 
@@ -862,6 +865,7 @@ class Story < ApplicationRecord
     all_changes.delete("normalized_url")
     all_changes.delete("unavailable_at")
     all_changes.delete("last_edited_at")
+    all_changes.delete("topic_id")
 
     if !all_changes.any?
       return
@@ -935,10 +939,12 @@ class Story < ApplicationRecord
 
   def merge_into(headline)
     self.merged_story_id = headline.id
+    self.topic = Topic.find_or_initialize_by(headline: headline)
   end
 
   def unmerge
     self.merged_story_id = nil
+    self.topic = Topic.find_or_initialize_by(headline: self)
   end
 
   def merge_story_short_id=(input)
@@ -1469,5 +1475,14 @@ class Story < ApplicationRecord
 
   def canonical_target(parsed)
     parsed.at_css("link[rel='canonical']").attributes["href"].text
+  end
+
+  def create_own_topic
+    update_column(:topic_id, Topic.create!(headline: self).id)
+  end
+
+  def destroy_emptied_topic
+    left = Topic.find_by(id: topic_id_before_last_save)
+    left.destroy! if left&.stories&.none?
   end
 end

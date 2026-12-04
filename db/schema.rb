@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_192248) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_034014) do
   create_table "action_mailbox_inbound_emails", force: :cascade do |t|
     t.integer "status", default: 0, null: false
     t.string "message_id", null: false
@@ -431,6 +431,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_192248) do
     t.datetime "updated_at", null: false
     t.datetime "last_edited_at", null: false
     t.string "token", null: false
+    t.integer "topic_id"
     t.index ["created_at"], name: "index_stories_on_created_at"
     t.index ["domain_id"], name: "index_stories_on_domain_id"
     t.index ["hotness"], name: "hotness_idx"
@@ -443,6 +444,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_192248) do
     t.index ["score"], name: "index_stories_on_score"
     t.index ["short_id"], name: "unique_short_id", unique: true
     t.index ["token"], name: "index_stories_on_token", unique: true
+    t.index ["topic_id"], name: "index_stories_on_topic_id"
     t.index ["url"], name: "url"
     t.index ["user_id"], name: "index_stories_on_user_id"
   end
@@ -505,6 +507,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_192248) do
     t.index ["category_id"], name: "index_tags_on_category_id"
     t.index ["tag"], name: "tag", unique: true
     t.index ["token"], name: "index_tags_on_token", unique: true
+  end
+
+  create_table "topics", force: :cascade do |t|
+    t.bigint "headline_id", null: false
+    t.integer "score", default: 1, null: false
+    t.decimal "hotness", precision: 20, scale: 10, default: "0.0", null: false
+    t.integer "comments_count", default: 0, null: false
+    t.integer "stories_count", default: 1, null: false
+    t.datetime "last_comment_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["headline_id"], name: "index_topics_on_headline_id", unique: true
+    t.index ["hotness"], name: "index_topics_on_hotness"
+    t.index ["last_comment_at"], name: "index_topics_on_last_comment_at"
   end
 
   create_table "usernames", force: :cascade do |t|
@@ -618,6 +634,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_192248) do
   add_foreign_key "stories", "domains"
   add_foreign_key "stories", "origins"
   add_foreign_key "stories", "stories", column: "merged_story_id", on_delete: :nullify
+  add_foreign_key "stories", "topics"
   add_foreign_key "stories", "users"
   add_foreign_key "suggested_taggings", "stories"
   add_foreign_key "suggested_taggings", "tags"
@@ -629,6 +646,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_192248) do
   add_foreign_key "taggings", "stories"
   add_foreign_key "taggings", "tags"
   add_foreign_key "tags", "categories"
+  add_foreign_key "topics", "stories", column: "headline_id"
   add_foreign_key "usernames", "users"
   add_foreign_key "users", "users", column: "banned_by_user_id"
   add_foreign_key "users", "users", column: "disabled_invite_by_user_id"

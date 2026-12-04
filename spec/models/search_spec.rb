@@ -56,6 +56,8 @@ describe Search do
     Vote.destroy_all
     @comments.each(&:destroy!)
     StoryText.where(id: @stories.map(&:id)).destroy_all
+    Story.where(id: @stories).update_all(topic_id: nil)
+    Topic.where(headline: @stories).delete_all
     @stories.each { |s| s.reload.destroy! }
     Domain.delete_all
     Keystore.delete_all

@@ -18,5 +18,10 @@ describe "avatars", type: :request do
       expect(response.body.b).to eq(image)
       expect(File.binread(cached)).to eq(image)
     end
+
+    it "doesn't route names without a size" do
+      expect { get "/avatars/#{user.username}.png" }.to raise_error(ActionController::RoutingError)
+      expect { get "/avatars/a%00b-100.png" }.to raise_error(ActionController::RoutingError)
+    end
   end
 end

@@ -26,6 +26,11 @@ describe "user routing" do
     )
   end
 
+  it "doesn't route invalid usernames" do
+    expect(get("/~a:b")).not_to be_routable
+    expect(get("/~a%00b/stories")).not_to be_routable
+  end
+
   it "comments#user_threads" do
     assert_routing(
       "/~alice/threads",
@@ -51,5 +56,10 @@ describe "user redirects", type: :request do
 
   it "threads" do
     expect(get("/threads/alice")).to redirect_to("/~alice/threads")
+  end
+
+  it "doesn't redirect invalid usernames" do
+    expect { get("/u/a%7D%2CV%3Afunction%28a%2Cb%29%7Bvar") }.to raise_error(ActionController::RoutingError)
+    expect { get("/newest/a%3Ab") }.to raise_error(ActionController::RoutingError)
   end
 end

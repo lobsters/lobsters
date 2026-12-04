@@ -4,11 +4,11 @@ It's public because why not.
 </p>
 
 <%
-moderator = User.new(username: Faker::Internet.user_name, is_moderator: true)
+moderator = User.new(username: Faker::Internet.username(specifier: 3..25, separators: %w[_ -]), is_moderator: true)
 
 story_without_merges = Story.new(
   short_id: 'st0mrg',
-  user: User.new(username: Faker::Internet.user_name, created_at: 1.year.ago),
+  user: User.new(username: Faker::Internet.username(specifier: 3..25, separators: %w[_ -]), created_at: 1.year.ago),
   title: Faker::Lorem.sentence(word_count: rand(3..12)),
   tags: [Tag.last],
   url: Faker::Internet.url,
@@ -27,7 +27,7 @@ merged_stories = [
   story_without_merges,
   Story.new(
     short_id: 'merge1',
-    user: User.new(username: Faker::Internet.user_name, created_at: 1.year.ago),
+    user: User.new(username: Faker::Internet.username(specifier: 3..25, separators: %w[_ -]), created_at: 1.year.ago),
     title: Faker::Lorem.sentence(word_count: rand(3..12)),
     tags: [Tag.last],
     url: Faker::Internet.url,
@@ -36,7 +36,7 @@ merged_stories = [
   ),
     Story.new(
       short_id: 'merge2',
-      user: User.new(username: Faker::Internet.user_name, created_at: 1.year.ago),
+      user: User.new(username: Faker::Internet.username(specifier: 3..25, separators: %w[_ -]), created_at: 1.year.ago),
       title: Faker::Lorem.sentence(word_count: rand(3..12)),
       tags: [Tag.last],
       url: Faker::Internet.url,

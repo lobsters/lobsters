@@ -9,7 +9,13 @@ Rails.application.routes.draw do
   # Rails misdesign: if a route doesn't support a format, Rails calls it anyways and then
   # raises MissingTemplate when it's not handled, as if the app did something wrong (a prod 500!).
   # Having to scope all the routes to avoid this is called convention over configuration. #746
-  scope format: "html" do
+  scope format: "html",
+    # And then also routes have to dig around in model internals to copy into constraints so Rails
+    # doesn't route garbage, this is also called convention over configuration.
+    constraints: {
+      user: UsernameAttribute::VALID_USERNAME,
+      username: UsernameAttribute::VALID_USERNAME
+    } do
     get "/404" => "about#four_oh_four", :via => :all
 
     get "/rss" => "home#index", :format => "rss"
@@ -175,7 +181,8 @@ Rails.application.routes.draw do
     get "/newest/:user(/page/:page)", to: redirect("~%{user}/stories/page/%{page}", status: 301)
     get "/threads/:user", to: redirect("~%{user}/threads", status: 301)
 
-    get "/avatars/:username_size.png" => "avatars#show", :format => false
+    get "/avatars/:username_size.png" => "avatars#show", :format => false,
+      :constraints => {username_size: /#{UsernameAttribute::VALID_USERNAME}-\d+/o}
     post "/avatars/expire" => "avatars#expire"
 
     get "/story_image/:short_id.png" => "story_image#show", :as => :story_image, :format => false

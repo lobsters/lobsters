@@ -9,6 +9,12 @@ describe "tag routing" do
     assert_recognizes({controller: "home", action: "single_tag", tag: "foo", page: "2", format: nil}, "/t/foo/page/2")
   end
 
+  it "only routes numeric pages" do
+    expect(get("/t/foo/page/100%00%EF%BF%BD")).not_to be_routable
+    expect(get("/t/foo/page/2x")).not_to be_routable
+    expect(get("/t/foo,bar/page/x")).not_to be_routable
+  end
+
   it "routes a single tag rss feed" do
     assert_recognizes(
       {controller: "home", action: "single_tag", tag: "foo", format: "rss"},

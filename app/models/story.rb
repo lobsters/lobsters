@@ -595,8 +595,10 @@ class Story < ApplicationRecord
       end
     end
 
-    json[:short_id_url] = Routes.story_short_id_url self
-    json[:comments_url] = Routes.title_url self
+    if short_id?
+      json[:short_id_url] = Routes.story_short_id_url self
+      json[:comments_url] = Routes.title_url self
+    end
 
     json
   end

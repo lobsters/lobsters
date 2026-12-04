@@ -28,7 +28,7 @@ describe "home", type: :request do
     end
 
     it "doesn't let path traversal block the frontpage" do
-      get "/page/%2E%2E%2Findex%2Ehtml%2Fx"
+      expect { get "/page/%2E%2E%2Findex%2Ehtml%2Fx" }.to raise_error(ActionController::RoutingError)
 
       expect(Dir.children(@cache_dir)).to be_empty
     end

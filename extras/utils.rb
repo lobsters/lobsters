@@ -45,6 +45,8 @@ class Utils
     )
   end
 
+  RANDOM_STR_FORMAT = /[A-Za-z0-9]+/
+
   def self.random_str(len)
     str = ""
     while str.length < len

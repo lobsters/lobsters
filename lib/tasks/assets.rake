@@ -4,9 +4,9 @@
 assets = ["application.js", "application.css", "system-system.css"]
 
 Rake::Task["assets:precompile"].enhance do
-  manifest = JSON.parse(Rails.application.config.assets.manifest_path.read)
+  manifest = Propshaft::Manifest.from_path(Rails.application.config.assets.manifest_path)
   assets.each do |name|
-    compiled = Rails.application.config.assets.output_path.join(manifest.fetch(name))
+    compiled = Rails.application.config.assets.output_path.join(manifest[name].digested_path)
     FileUtils.cp compiled, Rails.public_path.join(name)
   end
 end

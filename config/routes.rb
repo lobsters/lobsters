@@ -10,6 +10,8 @@ Rails.application.routes.draw do
     # And then also routes have to dig around in model internals to copy into constraints so Rails
     # doesn't route garbage, this is also called convention over configuration.
     constraints: {
+      category: /#{Category::CATEGORY_FORMAT}(,#{Category::CATEGORY_FORMAT})*/o,
+      category_name: Category::CATEGORY_FORMAT,
       code: Utils::RANDOM_STR_FORMAT,
       domain_name: /([^\/]+?)(?=\.json|\.rss|$|\/)/, # match example.com but not example.com.rss
       identifier: /(.+)(?=\.json|\.rss|$|\/)/, # match github.com/user but not github.com/user.rss
@@ -18,6 +20,7 @@ Rails.application.routes.draw do
       page: /\d+/,
       short_id: Utils::RANDOM_STR_FORMAT,
       story_id: Utils::RANDOM_STR_FORMAT,
+      tag: /#{Tag::TAG_FORMAT}(,#{Tag::TAG_FORMAT})*/o,
       user: UsernameAttribute::VALID_USERNAME,
       username: UsernameAttribute::VALID_USERNAME
     } do
@@ -78,8 +81,8 @@ Rails.application.routes.draw do
     match "/login/set_new_password" => "login#set_new_password",
       :as => "set_new_password", :via => [:get, :post]
 
-    get "/t/:tag" => "home#single_tag", :as => "tag", :constraints => {tag: /[^,.\/]+/}, :format => /html|json|rss/
-    get "/t/:tag/page/:page" => "home#single_tag", :constraints => {tag: /[^,.\/]+/}, :format => /html|json|rss/
+    get "/t/:tag" => "home#single_tag", :as => "tag", :constraints => {tag: Tag::TAG_FORMAT}, :format => /html|json|rss/
+    get "/t/:tag/page/:page" => "home#single_tag", :constraints => {tag: Tag::TAG_FORMAT}, :format => /html|json|rss/
     get "/t/:tag" => "home#multi_tag", :as => "multi_tag", :format => /html|json|rss/
     get "/t/:tag/page/:page" => "home#multi_tag", :format => /html|json|rss/
 
@@ -284,7 +287,7 @@ Rails.application.routes.draw do
         patch "undelete"
         patch "destroy"
       end
-      resources :tags, only: [:create, :edit, :new, :update]
+      resources :tags, only: [:create, :edit, :new, :update], constraints: {id: Tag::TAG_FORMAT}
     end
 
     get "/privacy" => "about#privacy"

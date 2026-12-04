@@ -18,13 +18,13 @@ class Tag < ApplicationRecord
   attr_accessor :edit_user_id, :stories_count
   attr_writer :filtered_count
 
-  TAG_FORMAT = /\A[A-Za-z0-9_-]+\z/
+  TAG_FORMAT = /(?:[A-Za-z0-9_-]+|c\+\+)/
   NAME_MAXLENGTH = 25
   DESCRIPTION_MAXLENGTH = 100
 
   validates :tag, length: {maximum: NAME_MAXLENGTH}, presence: true,
     uniqueness: {case_sensitive: false},
-    format: {with: TAG_FORMAT}
+    format: {with: /\A#{TAG_FORMAT}\z/o}
   validates :description, length: {maximum: DESCRIPTION_MAXLENGTH}
   validates :hotness_mod, inclusion: {in: -10..10}
   validates :permit_by_new_users, :privileged, :active, :is_media,

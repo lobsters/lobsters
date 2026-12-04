@@ -12,12 +12,12 @@ class Category < ApplicationRecord
 
   attr_accessor :edit_user_id
 
-  CATEGORY_FORMAT = /\A[A-Za-z0-9_-]+\z/
+  CATEGORY_FORMAT = /[A-Za-z0-9_-]+/
   NAME_MAXLENGTH = 25
 
   validates :category, length: {maximum: NAME_MAXLENGTH}, presence: true,
     uniqueness: {case_sensitive: false},
-    format: {with: CATEGORY_FORMAT}
+    format: {with: /\A#{CATEGORY_FORMAT}\z/o}
 
   def to_param
     category

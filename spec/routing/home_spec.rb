@@ -30,6 +30,13 @@ describe "home routing" do
     expect(get("/newest.asdf")).not_to be_routable
   end
 
+  it "routes categories" do
+    expect(get("/categories/new")).to route_to("categories#new", format: "html")
+    expect(get("/categories/foo,bar-baz")).to route_to("home#category", category: "foo,bar-baz", format: nil)
+    expect(get("/categories/a%00b")).not_to be_routable
+    expect(get("/categories/a%7Bb/edit")).not_to be_routable
+  end
+
   describe "top" do
     it "routes /top" do
       expect(get("/top")).to route_to("home#top", format: nil)

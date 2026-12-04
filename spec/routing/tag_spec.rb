@@ -15,6 +15,15 @@ describe "tag routing" do
     expect(get("/t/foo,bar/page/x")).not_to be_routable
   end
 
+  it "doesn't route junk tags" do
+    expect(get("/t/a%00b")).not_to be_routable
+    expect(get("/t/a:b")).not_to be_routable
+    expect(get("/t/foo,a%7Bb")).not_to be_routable
+    expect(get("/t/foo,,bar")).not_to be_routable
+    expect(get("/t/a+b")).not_to be_routable
+    expect(get("/t/c++,foo")).to route_to("home#multi_tag", tag: "c++,foo", format: nil)
+  end
+
   it "routes a single tag rss feed" do
     assert_recognizes(
       {controller: "home", action: "single_tag", tag: "foo", format: "rss"},

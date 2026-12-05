@@ -4,12 +4,12 @@ class CommentsController < ApplicationController
   caches_page :index, :user_threads
 
   before_action :require_logged_in_user_or_400,
-    only: [:create, :reply, :upvote, :flag, :unvote, :update]
+    only: [:create, :delete, :disown, :reply, :upvote, :flag, :undelete, :unvote, :update]
   before_action :require_logged_in_user, only: [:upvoted]
   before_action :show_title_h1
 
   after_action only: [:create, :delete, :disown, :flag, :undelete, :unvote, :update, :upvote] do
-    refill_story_page_cache @comment.story
+    refill_story_page_cache @comment&.story
   end
 
   # for rss feeds, load the user's tag filters if a token is passed

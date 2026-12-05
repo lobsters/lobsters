@@ -5,7 +5,7 @@ class AboutController < ApplicationController
   def four_oh_four
     @title = "Resource Not Found"
     @requested_path = request.original_fullpath
-    render action: "404", status: 404
+    render action: "404", status: 404, formats: [:html]
   end
 
   def about

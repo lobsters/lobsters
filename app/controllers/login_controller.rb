@@ -70,7 +70,8 @@ class LoginController < ApplicationController
         raise LoginDeactivatedError
       end
 
-      user.report_state_mismatch("LoginController#login", user.is_new? ? "new" : "active")
+      # probably should be a job enqueued on creation, but I have planned changes to the 'new' state
+      user.update_column(:state, "active") if user.state == "new" && !user.is_new?
 
       if !user.password_digest.to_s.match(/^\$2a\$#{BCrypt::Engine::DEFAULT_COST}\$/o)
         user.password = user.password_confirmation = params[:password].to_s

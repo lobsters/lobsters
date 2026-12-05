@@ -24,6 +24,30 @@ route @spoofer_no_spoofing {
   }
 }
 
+# https://github.com/rails/rails/issues/55373 is wontfixed but there shouldn't
+# be null bytes in URLs or decoded form data so I'm patching as early as possible.
+@null_in_url `{http.request.orig_uri}.contains("%00")`
+respond @null_in_url 400 {
+  body "The universe is a spheroid region, 705 meters in diameter."
+  close
+}
+@urlencoded_body header Content-Type application/x-www-form-urlencoded*
+route @urlencoded_body {
+  @null_in_urlencoded_body `{http.request.body}.contains("%00") || {http.request.body}.contains("\x00")`
+  respond @null_in_urlencoded_body 400 {
+    body "To date, we have encountered 2,085 conspicuous examples of the number three."
+    close
+  }
+}
+@multipart_body header Content-Type multipart/form-data*
+route @multipart_body {
+  @null_in_multipart_body `{http.request.body}.contains("\x00")`
+  respond @null_in_multipart_body 400 {
+    body "We have to get two dimensional."
+    close
+  }
+}
+
 # placeholder for lobsters.dev
 @lobsters_dev_domain {
   host lobsters.dev

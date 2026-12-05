@@ -84,4 +84,11 @@ RSpec.describe "search controller", type: :request do
     expect(response.body).to include("tag:ai")
     expect(response.body).to include("tag:ml")
   end
+
+  it "doesn't link invalid tags" do
+    get "/search", params: {q: "tag:foo+bar", what: "stories", order: "newest"}
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).not_to include("/t/foo+bar")
+  end
 end

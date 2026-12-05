@@ -120,6 +120,8 @@ describe SearchParser do
     it("parses single") { expect(sp.tag).to parse("tag:practices") }
     it("parses plus") { expect(sp.tag).to parse("tag:c++") }
     it("doesn't parse blank") { expect(sp.tag).to_not parse("tag:") }
+    it("doesn't parse plus elsewhere") { expect(sp.tag).to_not parse("tag:foo+bar") }
+    it("doesn't parse c++ prefix") { expect(sp.tag).to_not parse("tag:c++foo") }
   end
 
   describe "url rule" do

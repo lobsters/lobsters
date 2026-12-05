@@ -29,8 +29,8 @@ class SearchParser < Parslet::Parser
   }
   # User::VALID_USERNAME
   rule(:submitter) { str("submitter:") >> match("[@~]").repeat(0, 1) >> match("[A-Za-z0-9_\\-]").repeat(1, 24).as(:submitter) >> space? }
-  # reproduce the 'validates :tag, format:' regexp from Tag
-  rule(:tag) { str("tag:") >> match("[A-Za-z0-9\\-_+]").repeat(1).as(:tag) >> space? }
+  # Tag::TAG_FORMAT
+  rule(:tag) { str("tag:") >> (str("c++") | match("[A-Za-z0-9_\\-]").repeat(1)).as(:tag) >> match("[A-Za-z0-9_\\-+]").absent? >> space? }
   rule(:title) { str("title:") >> (term | shortword | quoted).as(:title) >> space? }
   rule(:url) {
     (

@@ -163,7 +163,7 @@ describe Story do
       res = fake_response(content, "application/pdf")
       s = build(:story)
       s.fetched_response = res
-      expect(s.fetched_attributes[:title]).to eq("Taking a Long Look at QUIC")
+      expect(s.fetched_attributes.title).to eq("Taking a Long Look at QUIC")
     end
 
     it "can fetch arxiv.org titles and descriptions properly" do
@@ -173,8 +173,8 @@ describe Story do
       s.url = "https://arxiv.org/abs/1000.10000"
       s.fetched_response = res
 
-      expect(s.fetched_attributes[:title]).to include("Grigori Perelman solved one of the Millenium Problems in an article sent to axiv.org")
-      expect(s.fetched_attributes[:description]).to include("has declined requests for interviews since 2006.")
+      expect(s.fetched_attributes.title).to include("Grigori Perelman solved one of the Millenium Problems in an article sent to axiv.org")
+      expect(s.fetched_attributes.description).to include("has declined requests for interviews since 2006.")
     end
 
     it "can fetch its title properly" do
@@ -182,26 +182,26 @@ describe Story do
       res = fake_response(content, "text/html")
       s = build(:story)
       s.fetched_response = res
-      expect(s.fetched_attributes[:title]).to eq("B2G demo & quick hack // by Paul Rouget")
+      expect(s.fetched_attributes.title).to eq("B2G demo & quick hack // by Paul Rouget")
 
       content = File.read(story_directory + "title_google.html")
       res = fake_response(content, "text/html")
       s = build(:story)
       s.fetched_response = res
-      expect(s.fetched_attributes[:title]).to eq("Google")
+      expect(s.fetched_attributes.title).to eq("Google")
     end
 
     it "does not fetch title with a port specified" do
       expect(Sponge).to_not receive(:new)
       story = Story.new url: "https://example.com:123/"
-      expect(story.fetched_attributes[:title]).to eq("")
+      expect(story.fetched_attributes.title).to eq("")
     end
 
     it "does not follow rel=canonical when this is to the main page" do
       url = "https://www.mcsweeneys.net/articles/who-said-it-donald-trump-or-regina-george"
       s = build(:story, url: url)
       s.fetched_response = File.read(story_directory + "canonical_root.html")
-      expect(s.fetched_attributes[:url]).to eq(url)
+      expect(s.fetched_attributes.url).to eq(url)
     end
 
     it "does not assign canonical url when the response is non-200" do
@@ -215,7 +215,7 @@ describe Story do
 
       s = build(:story, url: url)
       s.fetched_response = res
-      expect(s.fetched_attributes[:url]).to eq(url)
+      expect(s.fetched_attributes.url).to eq(url)
     end
 
     it "assigns canonical when url when it resolves 200" do
@@ -230,7 +230,7 @@ describe Story do
 
       s = build(:story, url: url)
       s.fetched_response = res
-      expect(s.fetched_attributes[:url]).to eq(canonical)
+      expect(s.fetched_attributes.url).to eq(canonical)
     end
 
     context "with unicode" do
@@ -240,7 +240,7 @@ describe Story do
         res = fake_response(content, "text/html")
         s = build(:story)
         s.fetched_response = res
-        expect(s.fetched_attributes[:title]).to eq("你好世界！ Here’s a fancy apostrophe")
+        expect(s.fetched_attributes.title).to eq("你好世界！ Here’s a fancy apostrophe")
       end
     end
   end

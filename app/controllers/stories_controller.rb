@@ -99,10 +99,10 @@ class StoriesController < ApplicationController
       @story.url = params[:url]
       sattrs = @story.fetched_attributes
 
-      if sattrs[:url].present? && @story.url != sattrs[:url]
+      if sattrs.url.present? && @story.url != sattrs.url
         flash.now[:notice] = "Note: URL has been changed to fetched " \
           "canonicalized version"
-        @story.url = sattrs[:url]
+        @story.url = sattrs.url
       end
 
       if @story.already_posted_recently?
@@ -115,7 +115,7 @@ class StoriesController < ApplicationController
       update_resubmit_comment_attributes
 
       # ignore what the user brought unless we need it as a fallback
-      @story.title = sattrs[:title]
+      @story.title = sattrs.title
       if @story.title.blank? && params[:title].present?
         @story.title = params[:title]
       end

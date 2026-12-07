@@ -208,6 +208,31 @@ describe User do
     expect(user.is_new?).to be false
   end
 
+  describe "deactivate!" do
+    it "deactivates a user" do
+      user = create(:user)
+
+      user.deactivate!
+
+      expect(user.reload.state).to eq("deactivated")
+      expect(user.is_active?).to be false
+      expect(user.mod_notes).to be_empty
+    end
+
+    it "holds a user with negative karma for a moderator to reactivate" do
+      create(:user, :inactive)
+      user = create(:user, karma: -5)
+      email = user.email
+
+      user.deactivate!
+
+      expect(user.reload.state).to eq("held")
+      expect(user.is_active?).to be false
+      expect(user.email).to eq(email)
+      expect(user.mod_notes.last.note).to include("held", "negative karma: -5")
+    end
+  end
+
   it "unbans a user" do
     u = create(:user, :banned)
     expect(u.unban_by_user!(User.first, "seems ok now")).to be true

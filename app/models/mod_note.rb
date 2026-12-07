@@ -108,6 +108,26 @@ class ModNote < ApplicationRecord
     # rubocop:enable Rails/SaveBang
   end
 
+  def self.tattle_on_held!(user, reasons)
+    create_without_dupe!(
+      moderator: InactiveUser.inactive_user,
+      user: user,
+      created_at: Time.current,
+      note: "Deactivated and held from reactivating:\n" +
+        reasons.map { |r| "- #{r}\n" }.join
+    )
+  end
+
+  def self.tattle_on_held_login(user)
+    # rubocop:disable Rails/SaveBang
+    create(
+      moderator: InactiveUser.inactive_user,
+      user: user,
+      note: "Attempted to log in while held for a moderator to reactivate."
+    )
+    # rubocop:enable Rails/SaveBang
+  end
+
   def self.tattle_on_invited(redeemer, invitation_code)
     invitation = Invitation.find_by(code: invitation_code)
     return unless invitation

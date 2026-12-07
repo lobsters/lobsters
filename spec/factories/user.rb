@@ -33,6 +33,10 @@ FactoryBot.define do
       state { "deactivated" }
       deactivated_at { Time.current }
     end
+    trait(:held) do
+      state { "held" }
+      deactivated_at { Time.current }
+    end
     trait(:new) do
       state { "new" }
       created_at { 1.day.ago }

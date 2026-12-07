@@ -150,7 +150,7 @@ class User < ApplicationRecord
   validates :show_email, :is_admin, :is_moderator, :pushover_mentions,
     inclusion: {in: [true, false]}
 
-  STATES = %w[new active deactivated banned wiped system].freeze
+  STATES = %w[new active deactivated held banned wiped system].freeze
   validates :state, inclusion: {in: STATES}
 
   validates :karma,
@@ -457,11 +457,17 @@ class User < ApplicationRecord
       .where(created_at: 30.days.ago..)
       .where(is_deleted: true, is_moderated: true).count
 
-    total_count = recent_comments_count + recent_stories_count
+    reasons = []
+    reasons << "negative karma: #{karma}" if karma < 0
+    if recent_comments_count + recent_stories_count > 3
+      reasons << "in the last 30 days, #{recent_comments_count} deleted comments " \
+        "and #{recent_stories_count} moderated stories"
+    end
+    reasons << "on the 90 day flagged commenters list" if FlaggedCommenters.new("90d").check_list_for(self)
+    return if reasons.empty?
 
-    self.email = "#{username}@lobsters.example" if
-      karma < 0 || total_count > 3 ||
-        FlaggedCommenters.new("90d").check_list_for(self)
+    self.state = "held"
+    ModNote.tattle_on_held!(self, reasons)
   end
 
   def grant_moderatorship_by_user!(user)

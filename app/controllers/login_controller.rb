@@ -2,6 +2,8 @@ class LoginBannedError < StandardError; end
 
 class LoginDeactivatedError < StandardError; end
 
+class LoginHeldError < StandardError; end
+
 class LoginTOTPFailedError < StandardError; end
 
 class LoginWipedError < StandardError; end
@@ -65,6 +67,10 @@ class LoginController < ApplicationController
         raise LoginBannedError
       end
 
+      if user.state == "held"
+        raise LoginHeldError
+      end
+
       if !user.is_active?
         user.report_state_mismatch("LoginController#login", "deactivated")
         raise LoginDeactivatedError
@@ -109,6 +115,9 @@ class LoginController < ApplicationController
     rescue LoginBannedError
       fail_reason = "Your account has been banned. Log: #{user.banned_reason}"
       ModNote.tattle_on_banned_login(user)
+    rescue LoginHeldError
+      fail_reason = "When you deactivated your account an automated check for heated activity held your account until you talk with an admin, see #{moderators_url}"
+      ModNote.tattle_on_held_login(user)
     rescue LoginDeactivatedError
       fail_reason = "You deactivated your account."
       ModNote.tattle_on_deactivated_login(user)
@@ -135,7 +144,12 @@ class LoginController < ApplicationController
     end
 
     if @found_user.is_banned?
-      flash.now[:error] = "Your account has been banned."
+      flash.now[:error] = "Your account has been banned. Log: #{user.banned_reason}"
+      render :forgot_password and return
+    end
+
+    if @found_user.state == "held"
+      flash.now[:error] = "When you deactivated your account an automated check for heated activity held your account until you talk with an admin, see #{moderators_url}"
       render :forgot_password and return
     end
 
@@ -165,7 +179,7 @@ class LoginController < ApplicationController
       @reset_user = User.where(password_reset_token: params[:password_reset_token].to_s).first
     end
 
-    if @reset_user && !@reset_user.is_banned?
+    if @reset_user && !@reset_user.is_banned? && @reset_user.state != "held"
       if params[:password].present?
         @reset_user.password = params[:password]
         @reset_user.password_confirmation = params[:password_confirmation]

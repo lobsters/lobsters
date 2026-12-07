@@ -5,6 +5,7 @@ describe "login", type: :request do
   let(:user) { create(:user, password: "asdf") }
   let(:banned) { create(:user, :banned, password: "asdf") }
   let(:deactivated) { create(:user, :deactivated, password: "asdf") }
+  let(:held) { create(:user, :held, password: "asdf") }
   let(:banned_wiped) { create(:user, :banned, :wiped, password: "asdf") }
   let(:deactivated_wiped) { create(:user, :deactivated, :wiped, password: "asdf") }
 
@@ -58,6 +59,16 @@ describe "login", type: :request do
       }.to change { ModNote.count }.by(1)
       expect(session[:u]).to be_nil
       expect(flash[:error]).to match(/deactivated/)
+    end
+
+    it "tells held users to talk to an admin" do
+      expect {
+        post "/login", params: {email: held.email, password: "asdf"}
+      }.to change { ModNote.count }.by(1)
+
+      expect(ModNote.last.note).to match(/held/)
+      expect(session[:u]).to be_nil
+      expect(flash[:error]).to match(/admin/)
     end
 
     describe "wiped accounts" do
@@ -115,6 +126,15 @@ describe "login", type: :request do
         post "/login/reset_password", params: {email: banned.email}
         expect(flash[:success]).to be_nil
       }.not_to(change { User.find(banned.id).password_reset_token })
+    end
+
+    it "tells held users to talk to an admin" do
+      expect {
+        post "/login/reset_password", params: {email: held.email}
+      }.not_to(change { User.find(held.id).password_reset_token })
+
+      expect(flash[:success]).to be_nil
+      expect(flash[:error]).to match(/moderator/)
     end
 
     it "doesn't start reset process if user was deactivated and wiped" do
@@ -179,6 +199,31 @@ describe "login", type: :request do
           password_confirmation: "new"
         }
       }.not_to(change { User.find(user.id).password_digest })
+    end
+
+    it "doesn't reactivate a held user" do
+      held.update!(password_reset_token: "#{Time.current.to_i}-#{Utils.random_str(30)}")
+
+      post "/login/set_new_password", params: {
+        password_reset_token: held.password_reset_token,
+        password: "new",
+        password_confirmation: "new"
+      }
+
+      expect(held.reload.state).to eq("held")
+      expect(held.authenticate("new")).to be false
+      expect(session[:u]).to be_nil
+    end
+
+    it "doesn't reactivate a held user" do
+      held.initiate_password_reset_for_ip("127.0.0.1")
+      expect {
+        post "/login/set_new_password", params: {
+          token: held.password_reset_token,
+          password: "new",
+          password_confirmation: "new"
+        }
+      }.not_to(change { User.find(held.id).password_digest })
     end
 
     it "doesn't reset if user is banned" do

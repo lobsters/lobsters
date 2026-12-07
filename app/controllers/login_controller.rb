@@ -144,7 +144,7 @@ class LoginController < ApplicationController
     end
 
     if @found_user.is_banned?
-      flash.now[:error] = "Your account has been banned. Log: #{user.banned_reason}"
+      flash.now[:error] = "Your account has been banned. Log: #{@found_user.banned_reason}"
       render :forgot_password and return
     end
 

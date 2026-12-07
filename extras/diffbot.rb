@@ -26,6 +26,7 @@ class Diffbot
     resp = s.try_fetch(db_url)
     return if resp&.body.blank?
     body = resp.body.force_encoding("UTF-8")
+    Telebugs.breadcrumb(category: "diffbot", message: url, data: {status: resp.code, body: body.truncate(8.kilobytes)})
     data = JSON.parse(body)
 
     return if data["errorCode"] == 500

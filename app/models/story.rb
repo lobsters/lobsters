@@ -2,17 +2,6 @@ class Story < ApplicationRecord
   belongs_to :user
   belongs_to :domain, optional: true, counter_cache: true
   belongs_to :origin, optional: true, counter_cache: true
-  belongs_to :merged_into_story,
-    class_name: "Story",
-    counter_cache: :stories_count,
-    foreign_key: "merged_story_id",
-    inverse_of: :merged_stories,
-    optional: true
-  has_many :merged_stories,
-    class_name: "Story",
-    foreign_key: "merged_story_id",
-    inverse_of: :merged_into_story,
-    dependent: :nullify
   belongs_to :topic, optional: true
   has_many :taggings,
     autosave: true,
@@ -58,12 +47,12 @@ class Story < ApplicationRecord
     length: {maximum: 6}
 
   scope :base, ->(user, unmerged: true) {
-    q = includes(:hidings, :story_text, :user).visible_to(user).mod_preload?(user)
+    q = includes(:hidings, :story_text, :user).preload(:topic).visible_to(user).mod_preload?(user)
     q = q.unmerged if unmerged
     q
   }
   scope :for_presentation, -> {
-    includes(:domain, :origin, :hidings, :user, :tags, taggings: :tag)
+    includes(:domain, :origin, :hidings, :user, :tags, taggings: :tag).preload(:topic)
   }
   scope :mod_preload?, ->(user) {
     user.try(:is_moderator?) ? preload(:suggested_taggings, :suggested_titles) : all
@@ -103,12 +92,9 @@ class Story < ApplicationRecord
       user ? q.or(where(user: user)) : q
     end
   }
-  scope :unmerged, -> { where(merged_story_id: nil) }
-  scope :outside_topic_of, ->(story) {
-    headline_id = story.merged_story_id || story.id
-    # an unsaved story can't be part of a topic
-    headline_id ? where.not(id: headline_id).where("merged_story_id is null or merged_story_id != ?", headline_id) : all
-  }
+  scope :unmerged, -> { where("stories.id = (select headline_id from topics where topics.id = stories.topic_id)") }
+  # an unsaved story can't be part of a topic
+  scope :outside_topic_of, ->(story) { story.topic_id ? where.not(topic_id: story.topic_id) : all }
   scope :positive_ranked, -> { where("score >= 0") }
   scope :low_scoring, ->(max = 5) { where("score < ?", max) }
   scope :front_page, -> { hottest.limit(PER_PAGE) }
@@ -257,12 +243,6 @@ class Story < ApplicationRecord
   validates :normalized_url, length: {maximum: 255, allow_nil: true}
   validates :last_edited_at, presence: true
 
-  validates_each :merged_story_id do |record, _attr, value|
-    if value.to_i == record.id
-      record.errors.add(:merge_story_short_id, "id cannot be itself.")
-    end
-  end
-
   COMMENTABLE_DAYS = 90
   FLAGGABLE_DAYS = 14
   DELETEABLE_DAYS = FLAGGABLE_DAYS * 2
@@ -306,7 +286,6 @@ class Story < ApplicationRecord
   before_save :fix_bogus_chars
   after_create :create_own_topic
   after_create :mark_submitter, :record_initial_upvote
-  after_update :destroy_emptied_topic, if: :saved_change_to_topic_id?
   after_save :bust_comment_redirect_cache, :recreate_links, :update_cached_columns
   after_commit :enqueue_sync_story_text, on: [:create, :update]
 
@@ -365,8 +344,7 @@ class Story < ApplicationRecord
   end
 
   def bust_comment_redirect_cache
-    return unless merged_story_id_previously_changed? ||
-      short_id_previously_changed? ||
+    return unless short_id_previously_changed? ||
       title_previously_changed? ||
       is_deleted_previously_changed? ||
       is_moderated_previously_changed?
@@ -529,7 +507,7 @@ class Story < ApplicationRecord
   def similar_stories
     return Story.none if url.blank?
 
-    @_similar_stories ||= Story.find_similar_by_url(url).order(id: :desc)
+    @_similar_stories ||= Story.find_similar_by_url(url).preload(topic: :headline).order(id: :desc)
     @_similar_stories = @_similar_stories.where.not(id: id) if id?
     @_similar_stories = @_similar_stories.outside_topic_of(self)
   end
@@ -623,7 +601,7 @@ class Story < ApplicationRecord
     end
 
     # mix in any stories this one cannibalized
-    cpoints += topic_stories.excluding(self).sum(:score).to_f unless merged?
+    cpoints += topic.stories.excluding(self).sum(:score).to_f if topic && !subhead?
 
     # if a story has many comments but few votes, it's probably a bad story, so
     # cap the comment points at the number of upvotes
@@ -867,7 +845,6 @@ class Story < ApplicationRecord
     all_changes.delete("normalized_url")
     all_changes.delete("unavailable_at")
     all_changes.delete("last_edited_at")
-    all_changes.delete("topic_id")
 
     if !all_changes.any?
       return
@@ -886,13 +863,8 @@ class Story < ApplicationRecord
         "deleted story"
       elsif k == "is_deleted" && !is_deleted?
         "undeleted story"
-      elsif k == "merged_story_id"
-        if v[1]
-          "merged into #{merged_into_story.short_id} " \
-            "(#{merged_into_story.title})"
-        else
-          "unmerged from another story"
-        end
+      elsif k == "topic_id"
+        topic_change_action
       elsif v[0].is_a?(String) && v[1].is_a?(String) && v[0].present? && v[1].blank?
         "blanked #{k} from #{v[0].inspect}"
       else
@@ -914,51 +886,26 @@ class Story < ApplicationRecord
     Keystore.increment_value_for("user:#{user_id}:stories_submitted")
   end
 
-  def merged?
-    merged_story_id.present?
+  def headline?
+    topic.present? && topic.headline_id == id
+  end
+
+  def subhead?
+    topic.present? && topic.headline_id != id
   end
 
   def headline
-    merged_into_story || self
-  end
-
-  def topic_stories
-    return Story.none unless id
-
-    headline_id = merged_story_id || id
-    Story.where(id: headline_id).or(Story.where(merged_story_id: headline_id))
-      .order(Arel.sql("stories.merged_story_id is not null"), :id)
+    (new_record? || headline?) ? self : topic.headline
   end
 
   # unordered, use Comment.thread_sorted_comments for presenting threads
   def topic_comments
-    return Comment.none unless id # unsaved Stories have no comments
+    return Comment.none unless topic
 
-    Comment.joins(:story)
-      .where(story: {merged_story_id: id})
-      .or(Story.where('"story"."id" = ?', id))
+    Comment.where(story_id: subhead? ? id : Story.where(topic_id:).select(:id))
   end
 
-  def merge_into(headline)
-    self.merged_story_id = headline.id
-    self.topic = Topic.find_or_initialize_by(headline: headline)
-  end
-
-  def unmerge
-    self.merged_story_id = nil
-    self.topic = Topic.find_or_initialize_by(headline: self)
-  end
-
-  def merge_story_short_id=(input)
-    route = Routes.recognize(input)
-    short_id = route[:story_id] || (route[:id] if route[:controller] == "stories") || input
-    headline = Story.find_by(short_id: short_id)
-    headline ? merge_into(headline) : unmerge
-  end
-
-  def merge_story_short_id
-    headline.short_id if merged?
-  end
+  attr_accessor :topic_change_action
 
   def record_initial_upvote
     Vote.on(story: self, vote: 1, user: user, update_counters: false)
@@ -1227,9 +1174,10 @@ class Story < ApplicationRecord
 
   def update_cached_columns
     update_column :comments_count, topic_comments.active.count
-    headline.update_cached_columns if merged?
+    headline.update_cached_columns if subhead?
 
     update_column :hotness, calculated_hotness
+    topic&.update_cached_columns
   end
 
   def enqueue_sync_story_text
@@ -1242,7 +1190,7 @@ class Story < ApplicationRecord
   # significant traffic, but do show referrer a few times so authors can find
   # their way back
   def send_referrer?
-    created_at && created_at > 1.hour.ago && !merged?
+    created_at && created_at > 1.hour.ago && !subhead?
   end
 
   def set_domain_and_origin(domain_name)
@@ -1481,10 +1429,5 @@ class Story < ApplicationRecord
 
   def create_own_topic
     update_column(:topic_id, Topic.create!(headline: self).id)
-  end
-
-  def destroy_emptied_topic
-    left = Topic.find_by(id: topic_id_before_last_save)
-    left.destroy! if left&.stories&.none?
   end
 end

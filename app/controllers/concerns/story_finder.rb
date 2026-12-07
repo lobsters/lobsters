@@ -2,9 +2,9 @@ module StoryFinder
   extend ActiveSupport::Concern
 
   def find_story
-    story = Story.find_by(short_id: params[:story_id] || params[:id])
+    story = Story.preload(:topic).find_by(short_id: params[:story_id] || params[:id])
     # convenience to use PK (from external queries) without generally permitting enumeration:
-    story ||= Story.find(params[:id]) if @user&.is_admin?
+    story ||= Story.preload(:topic).find(params[:id]) if @user&.is_admin?
 
     if @user && story
       story.current_vote = Vote.find_by(

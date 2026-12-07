@@ -21,7 +21,7 @@ class Link < ApplicationRecord
   # rubocop:enable Rails/UniqueValidationWithoutIndex
 
   scope :recently_linked_from_comments, ->(url) {
-    joins(:from_comment).includes(:from_comment)
+    joins(:from_comment).includes(:from_comment).preload(from_comment: {story: {topic: :headline}})
       .where(from_comment: {created_at: (7.days.ago)..})
       .where(normalized_url: Utils.normalize(url))
   }

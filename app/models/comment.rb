@@ -76,6 +76,7 @@ class Comment < ApplicationRecord
   scope :for_presentation, -> {
     includes(:user, :hat, moderation: :moderator, story: :user)
   }
+  scope :preload_headline, -> { preload(story: {topic: :headline}) }
   scope :filter_tags, ->(tags) {
     tags.empty? ? all : joins(:story).where(
       Story.arel_table[:id].not_in(

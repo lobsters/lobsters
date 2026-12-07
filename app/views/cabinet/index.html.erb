@@ -13,6 +13,7 @@ story_without_merges = Story.new(
   tags: [Tag.last],
   url: Faker::Internet.url,
   created_at: Time.current,
+  topic: Topic.new(stories_count: 1),
 )
 
 story_with_merges = story_without_merges.dup
@@ -20,7 +21,7 @@ story_with_merges = story_without_merges.dup
 story_with_merges.user = story_without_merges.user
 story_with_merges.created_at = story_without_merges.created_at
 # as if 2 stories are merged into it
-story_with_merges.stories_count = 2
+story_with_merges.topic = Topic.new(stories_count: 3)
 
 # for _storydetail
 merged_stories = [
@@ -32,7 +33,6 @@ merged_stories = [
     tags: [Tag.last],
     url: Faker::Internet.url,
     created_at: Time.current,
-    merged_story_id: 1, # fake value; merged story isn't persisted
   ),
     Story.new(
       short_id: 'merge2',
@@ -41,7 +41,6 @@ merged_stories = [
       tags: [Tag.last],
       url: Faker::Internet.url,
       created_at: Time.current,
-      merged_story_id: 1, # fake value; merged story isn't persisted
     )
 ]
 

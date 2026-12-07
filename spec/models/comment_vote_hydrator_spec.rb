@@ -45,7 +45,7 @@ describe CommentVoteHydrator do
   end
 
   describe "#each_thread" do
-    let(:merged) { create(:story, merged_into_story: story) }
+    let(:merged) { create(:story, :merged, merged_into: story) }
     let!(:merged_comment) { create(:comment, story: merged) }
     let(:stories) { [story, merged] }
     let(:comments) { Comment.story_threads(stories).load }

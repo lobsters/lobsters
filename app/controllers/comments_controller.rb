@@ -52,7 +52,7 @@ class CommentsController < ApplicationController
     if @comment.valid? && params[:preview].blank? && @comment.save
       @comment.current_vote = {vote: 1}
       @comment.story.touch(:last_comment_at)
-      @comment.story.merged_into_story&.touch(:last_comment_at)
+      @comment.story.headline.touch(:last_comment_at) if @comment.story.subhead?
       # not using .touch because the :touch on the parent_comment association will already touch the
       # updated_at columns up the reply chain to the story once
       @comment.parent_comment&.update_column(:last_reply_at, Time.current)
@@ -422,9 +422,9 @@ class CommentsController < ApplicationController
   private
 
   def find_comment
-    comment = Comment.where(short_id: params[:id]).first
+    comment = Comment.preload(story: :topic).find_by(short_id: params[:id])
     # convenience to use PK (from external queries) without generally permitting enumeration:
-    comment ||= Comment.find(params[:id]) if @user&.is_admin?
+    comment ||= Comment.preload(story: :topic).find(params[:id]) if @user&.is_admin?
 
     if @user && comment
       comment.current_vote = Vote.where(user_id: @user.id,

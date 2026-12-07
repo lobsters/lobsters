@@ -27,6 +27,7 @@ class ModerationsController < ApplicationController
       :domain,
       :origin,
       :category)
+      .preload(comment: {story: {topic: :headline}})
 
     # filter based on target
     @moderations = case @moderator

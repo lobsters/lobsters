@@ -437,39 +437,33 @@ describe Story do
     end
   end
 
-  describe "#merge_story_short_id=" do
-    let(:target) { create(:story) }
-    let(:story) { create(:story) }
-
-    [
-      ->(t) { t.short_id },
-      ->(t) { "/s/#{t.short_id}" },
-      ->(t) { "/s/#{t.short_id}/some_title" },
-      ->(t) { "/stories/#{t.short_id}" },
-      ->(t) { "https://example.com/s/#{t.short_id}/some_title#c_abcdef" },
-      ->(t) { "https://example.com/s/#{t.short_id}/some_title/comments/abcdef" }
-    ].each_with_index do |form, i|
-      it "recognizes form #{i}" do
-        story.merge_story_short_id = form.call(target)
-        expect(story.merged_story_id).to eq(target.id)
-      end
+  describe "#headline and #subhead?" do
+    it "is false for an unsaved story" do
+      expect(build(:story)).not_to be_subhead
+      expect(build(:story)).not_to be_headline
     end
 
-    it "clears on blank or unrecognized input" do
-      story.merged_story_id = target.id
-      story.merge_story_short_id = "https://example.com/about"
-      expect(story.merged_story_id).to be_nil
-    end
-  end
-
-  describe "#merged?" do
-    it "is true for a merged story and false for a headline story" do
+    it "is whether the story is the headline or not" do
       headline = create(:story)
       merged = create(:story, :merged, merged_into: headline)
+      headline.reload
 
-      expect(merged).to be_merged
-      expect(headline.reload).not_to be_merged
-      expect(create(:story)).not_to be_merged
+      expect(headline).to be_headline
+      expect(headline).not_to be_subhead
+      expect(merged).to_not be_headline
+      expect(merged).to be_subhead
+    end
+
+    it "follows a merge and an unmerge of the same object" do
+      headline = create(:story)
+      story = create(:story)
+
+      headline.topic.merge!(story)
+      merged_after_merge = story.subhead?
+      story.topic.unmerge!(story)
+
+      expect(merged_after_merge).to be(true)
+      expect(story).not_to be_subhead
     end
   end
 
@@ -482,91 +476,15 @@ describe Story do
     end
 
     it "is the story itself when it is not merged" do
-      headline = create(:story)
-      create(:story, :merged, merged_into: headline)
+      headline = create(:topic, stories_count: 2).headline
 
       expect(headline.headline).to eq(headline)
     end
-  end
 
-  describe "#merge_into" do
-    it "merges the story into the topic" do
-      headline = create(:story)
-      story = create(:story)
+    it "is the story itself when unsaved" do
+      story = build(:story)
 
-      story.merge_into(headline)
-      story.save!
-
-      expect(story.reload).to be_merged
-      expect(story.headline).to eq(headline)
-      expect(headline.reload.topic_stories.to_a).to eq([headline, story])
-      expect(headline.stories_count).to eq(1)
-      expect(Story.unmerged).to include(headline)
-      expect(Story.unmerged).not_to include(story)
-    end
-
-    it "moves a merged story between topics" do
-      old_headline = create(:story)
-      new_headline = create(:story)
-      story = create(:story, :merged, merged_into: old_headline)
-
-      story.merge_into(new_headline)
-      story.save!
-
-      expect(story.reload.headline).to eq(new_headline)
-      expect(old_headline.reload.stories_count).to eq(0)
-      expect(new_headline.reload.stories_count).to eq(1)
-    end
-
-    it "refuses to merge a story into itself" do
-      story = create(:story)
-
-      story.merge_into(story)
-
-      expect { story.save! }.to raise_error(ActiveRecord::RecordInvalid, /cannot be itself/)
-      expect(story.reload).not_to be_merged
-    end
-  end
-
-  describe "#unmerge" do
-    it "gives the story its own topic again" do
-      headline = create(:story)
-      story = create(:story, :merged, merged_into: headline)
-
-      story.unmerge
-      story.save!
-
-      expect(story.reload).not_to be_merged
       expect(story.headline).to eq(story)
-      expect(story.topic_stories.to_a).to eq([story])
-      expect(headline.reload.topic_stories.to_a).to eq([headline])
-      expect(headline.stories_count).to eq(0)
-      expect(Story.unmerged).to include(story)
-    end
-  end
-
-  describe "#merge_story_short_id=" do
-    it "merges into the story with that short id on save" do
-      headline = create(:story)
-      story = create(:story)
-
-      story.update!(merge_story_short_id: headline.short_id)
-
-      expect(story.reload.headline).to eq(headline)
-      expect(story.merge_story_short_id).to eq(headline.short_id)
-    end
-
-    it "unmerges when blank or unknown" do
-      headline = create(:story)
-      blanked = create(:story, :merged, merged_into: headline)
-      unknown = create(:story, :merged, merged_into: headline)
-
-      blanked.update!(merge_story_short_id: "")
-      unknown.update!(merge_story_short_id: "nosuch")
-
-      expect(blanked.reload).not_to be_merged
-      expect(unknown.reload).not_to be_merged
-      expect(blanked.merge_story_short_id).to be_nil
     end
   end
 
@@ -602,36 +520,28 @@ describe Story do
         user = build_stubbed(:user)
         story = build_stubbed(:story, score: -2, is_deleted: false, user: user)
 
-        result = story.is_gone?
-
-        expect(result).to be false
+        expect(story.is_gone?).to be false
       end
 
       it "returns false if the story has positive score" do
         user = build_stubbed(:user, :banned)
         story = build_stubbed(:story, score: 2, is_deleted: false, user: user)
 
-        result = story.is_gone?
-
-        expect(result).to be false
+        expect(story.is_gone?).to be false
       end
 
       it "returns false if the story is moderated" do
         user = build_stubbed(:user, :banned)
         story = build_stubbed(:story, score: -2, is_deleted: false, is_moderated: true, user: user)
 
-        result = story.is_gone?
-
-        expect(result).to be false
+        expect(story.is_gone?).to be false
       end
 
       it "returns true when the story was removed by heavy flagging of banned user" do
         user = build_stubbed(:user, :banned)
         story = build_stubbed(:story, score: -2, is_deleted: false, user: user)
 
-        result = story.is_gone?
-
-        expect(result).to be true
+        expect(story.is_gone?).to be true
       end
     end
   end

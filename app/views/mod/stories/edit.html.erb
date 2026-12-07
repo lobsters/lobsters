@@ -15,6 +15,7 @@
         <div class="labelled_grid">
           <%= f.label :merge_story_short_id, "Merge Into" %>
           <%= f.text_field :merge_story_short_id, autocomplete: "off",
+            value: @merge_story_short_id.nil? ? (@story.headline.short_id if @story.subhead?) : @merge_story_short_id,
             placeholder: "URL or short id of story into which this story will be merged" %>
 
           <%= f.label :unavailable_at, "Unavailable" %>

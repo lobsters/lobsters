@@ -8,7 +8,7 @@ class ModActivity < ApplicationRecord
     joins("left outer join moderations on (item_type = 'Moderation' and item_id = moderations.id)")
       .joins("left outer join mod_notes on (item_type = 'ModNote' and item_id = mod_notes.id)")
       .joins("left outer join mod_mails on (item_type = 'ModMail' and item_id = mod_mails.id)")
-      .includes(:item)
+      .includes(item: [{story: :topic}, {comment: {story: {topic: :headline}}}])
   }
   # the moderation is about this user, or a thing they submitted
   # using this output generates a lot of 1 + n but #539 will remove that problem

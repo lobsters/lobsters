@@ -308,7 +308,7 @@ describe Comment do
 
     it "shows each story's comments together, in the order the stories were given" do
       story = create(:story)
-      merged = create(:story, merged_into_story: story)
+      merged = create(:story, :merged, merged_into: story)
       on_merged = create(:comment, story: merged, create_votes: 5)
       on_story = create(:comment, story:)
       reply_on_merged = create(:comment, story: merged, parent_comment: on_merged)
@@ -319,7 +319,7 @@ describe Comment do
 
     it "counts the comments of each story as thread_size" do
       story = create(:story)
-      merged = create(:story, merged_into_story: story)
+      merged = create(:story, :merged, merged_into: story)
       create(:comment, story:)
       create_list(:comment, 2, story: merged)
 

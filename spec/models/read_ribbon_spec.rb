@@ -4,7 +4,7 @@ describe ReadRibbon do
   describe "#unread_counts" do
     let(:user) { create(:user) }
     let(:story) { create(:story) }
-    let(:merged) { create(:story, merged_into_story: story) }
+    let(:merged) { create(:story, :merged, merged_into: story) }
     let(:ribbon) { ReadRibbon.create!(user:, story:).tap { it.update_column(:updated_at, 1.hour.ago) } }
 
     it "counts newer comments by other users for each story" do

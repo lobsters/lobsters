@@ -120,23 +120,31 @@ class ApplicationController < ActionController::Base
     Telebugs.user id: nil, username: nil, email: nil, ip_address: request.remote_ip # authenticate_user overwrites
   end
 
-  def refill_story_page_cache(story, is_moderator: false)
+  def refill_story_page_cache(story, is_moderator: false, topic_story_ids_was: [])
     # an unauthed hit to an edit action would fail to load @story, then call this
     return if !story
 
-    if (story.is_gone? || story.merged? || story.new_record?) && story.short_id.present? && page_cache_directory.present?
-      # rm the story's whole directory to catch files with old title slugs
-      story_dir = File.join(page_cache_directory, "s", story.short_id)
-      FileUtils.rm_rf [story_dir, *Dir.glob("#{story_dir}.*")]
+    stories = if story.topic_id
+      Story.where(topic_id: story.topic_id).or(Story.where(id: topic_story_ids_was)).preload(:topic, :user)
     else
-      path = Routes.title_path(story)
-      return unless is_moderator || Rails.cache.write("refill_story_page_cache:#{path}", true, unless_exist: true, expires_in: 2.minutes)
+      [story]
+    end
 
-      CachePageJob
-        .set(
-          queue: (is_moderator || story.created_at&.after?(1.month.ago)) ? :default : :refill_story_pages
-        )
-        .perform_later(path)
+    stories.each do |s|
+      if (s.is_gone? || s.subhead? || s.new_record?) && s.short_id? && page_cache_directory.present?
+        # rm the story's whole directory to catch files with old title slugs
+        story_dir = File.join(page_cache_directory, "s", s.short_id)
+        FileUtils.rm_rf [story_dir, *Dir.glob("#{story_dir}.*")]
+      else
+        path = Routes.title_path(s)
+        next unless is_moderator || Rails.cache.write("refill_story_page_cache:#{path}", true, unless_exist: true, expires_in: 2.minutes)
+
+        CachePageJob
+          .set(
+            queue: (is_moderator || s.created_at&.after?(1.month.ago)) ? :default : :refill_story_pages
+          )
+          .perform_later(path)
+      end
     end
   end
 

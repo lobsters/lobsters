@@ -3,7 +3,7 @@
   <% similar.each do |story| %>
     <li>
       <a href="<%= story.url %>" target="_blank"><%= story.title %></a>
-      <% if story.merged? %>
+      <% if story.subhead? %>
         (merged into <a href="<%= story.headline.url %>" target="_blank"><%= story.headline.title %></a>)
       <% end %>
       <%= story.user_is_author? ? "authored by" : "via" %>

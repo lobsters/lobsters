@@ -128,6 +128,7 @@ class StoriesController < ApplicationController
     update_resubmit_comment_attributes
     @story.user_id = @user.id
     @story.previewing = true
+    @story.topic = Topic.new(headline: @story, stories_count: 1)
 
     @story.current_vote = 1
     @story.score = 1
@@ -141,7 +142,7 @@ class StoriesController < ApplicationController
   def show
     # @story was already loaded by track_story_reads for logged-in users
     @story ||= Story.where(short_id: params[:id]).first!
-    if @story.merged?
+    if @story.subhead?
       respond_to do |format|
         format.html {
           flash[:success] = "\"#{@story.title}\" has been merged into this story."
@@ -172,7 +173,7 @@ class StoriesController < ApplicationController
       return redirect_to(Routes.title_path(@story))
     end
 
-    @read_by_notifications = @user ? Comment.where(story_id: @story.topic_stories.ids).where(id: @user.notifications.read.of_comments) : []
+    @read_by_notifications = @user ? Comment.where(story_id: @story.topic.stories.ids).where(id: @user.notifications.read.of_comments) : []
 
     @title = @story.title
 
@@ -188,14 +189,14 @@ class StoriesController < ApplicationController
         ]
         @meta_tags << {property: "article:author", content: "https://#{@story.user.mastodon_instance}/@#{@story.user.mastodon_username}"} if @story.user.mastodon_username.present?
 
-        @merged_stories = [@story, *@story.topic_stories.excluding(@story).not_deleted(@user).mod_single_preload?(@user).for_presentation.includes(:votes)]
+        @merged_stories = [@story, *@story.topic.stories_headline_first.excluding(@story).not_deleted(@user).mod_single_preload?(@user).for_presentation.includes(:votes)]
         @comments = Comment.story_threads(@merged_stories).for_presentation.load_async
         load_user_votes
 
         render action: "show"
       }
       format.json {
-        @comments = Comment.story_threads(@story.topic_stories).for_presentation.includes(:parent_comment)
+        @comments = Comment.story_threads(@story.topic.stories_headline_first).for_presentation.preload_headline.includes(:parent_comment)
         render json: @story.as_json(with_comments: @comments)
       }
     end
@@ -256,7 +257,7 @@ class StoriesController < ApplicationController
       return render plain: "can't find story", status: 400
     end
 
-    if @story.merged?
+    if @story.subhead?
       return render plain: "story has been merged", status: 400
     end
 
@@ -288,7 +289,7 @@ class StoriesController < ApplicationController
     error =
       if !(story = find_story)
         "Can't find story"
-      elsif story.merged?
+      elsif story.subhead?
         "Story has been merged"
       end
 
@@ -351,7 +352,7 @@ class StoriesController < ApplicationController
     error =
       if !(story = find_story)
         "Can't find story"
-      elsif story.merged?
+      elsif story.subhead?
         "Story has been merged"
       end
 

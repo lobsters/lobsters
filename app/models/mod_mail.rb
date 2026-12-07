@@ -1,6 +1,7 @@
 class ModMail < ApplicationRecord
   has_many :mod_mail_references, dependent: :restrict_with_exception
-  has_many :comment_references, through: :mod_mail_references, source: :reference, source_type: "Comment"
+  has_many :comment_references, -> { preload(story: {topic: :headline}) },
+    through: :mod_mail_references, source: :reference, source_type: "Comment"
   has_many :story_references, through: :mod_mail_references, source: :reference, source_type: "Story"
   has_many :mod_mail_recipients, dependent: :restrict_with_exception
   has_many :recipients, through: :mod_mail_recipients, source: :user, class_name: "User", dependent: :restrict_with_exception

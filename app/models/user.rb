@@ -682,7 +682,7 @@ class User < ApplicationRecord
   def votes_for_others
     votes
       .left_outer_joins(:story, :comment)
-      .includes(comment: :user, story: :user)
+      .includes(comment: [:user, {story: {topic: :headline}}], story: :user)
       .where("(votes.comment_id is not null and comments.user_id <> votes.user_id) OR " \
                  "(votes.comment_id is null and stories.user_id <> votes.user_id)")
       .order(id: :desc)

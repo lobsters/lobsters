@@ -18,9 +18,9 @@
 #   and add a corresponding `has_many` with `dependent: :destroy`. (It might
 #   make sense to add `dependent: :nullify` on the `belongs_to` side, and/or
 #   make sure the foreign key has `on_delete: :nullify`.) Other exceptions:
-#   a `has_many` with `dependent: :nullify` (Story#merged_stories), a case
-#   where child records should remain when parents are deleted (User#stories),
-#   and a reference that doesn't own its related record (Topic#headline).
+#   a case where child records should remain when parents are deleted
+#   (User#stories), and a reference that doesn't own its related record
+#   (Topic#headline).
 # - MissingIndexChecker: False positives. The `moderations` table actually does
 #   have an index for each of Moderation's `belongs_to` associations. The
 #   `mod_activies` table actually does have an index for `belongs_to :item`

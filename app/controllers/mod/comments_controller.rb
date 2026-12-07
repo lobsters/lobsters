@@ -24,6 +24,6 @@ class Mod::CommentsController < Mod::ModController
   private
 
   def find_comment
-    Comment.find_by(short_id: params[:id])
+    Comment.preload(story: :topic).find_by(short_id: params[:id])
   end
 end

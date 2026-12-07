@@ -34,7 +34,7 @@ RSpec.feature "Reading Stories", type: :feature do
   feature "reading merged stories" do
     let!(:story) { create(:story) }
     let!(:comment) { create(:comment, story:) }
-    let!(:merged) { create(:story, merged_into_story: story) }
+    let!(:merged) { create(:story, :merged, merged_into: story) }
 
     it "shows comments from merged story" do
       merged_comment = create(:comment, story: merged)

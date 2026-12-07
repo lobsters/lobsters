@@ -30,10 +30,10 @@ class="story <%= story.current_upvoted? ? "upvoted" : "" %>
         [Story removed by <%= story.is_moderated? ? "moderator" : "submitter" %>]
       <% end %>
     </h2>
-    <% if story.stories_count > 0 %>
-      <span class="merge" role="img" aria-label="<%= story.stories_count + 1 %> stories merged"><%= story.stories_count + 1 %></span>
-    <% elsif story.merged? %>
+    <% if story.subhead? %>
       <span class="merge">merged</span>
+    <% elsif story.topic.multi? %>
+      <span class="merge" role="img" aria-label="<%= story.topic.stories_count %> stories merged"><%= story.topic.stories_count %></span>
     <% end %>
     <% if story.markeddown_description.present? %>
       <a

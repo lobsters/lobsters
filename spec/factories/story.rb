@@ -20,12 +20,11 @@ FactoryBot.define do
 
     trait :merged do
       transient do
-        merged_into { nil }
+        merged_into { association(:topic, strategy: :create).headline }
       end
 
       after(:create) do |story, evaluator|
-        story.merge_into(evaluator.merged_into || create(:story))
-        story.save!
+        evaluator.merged_into.topic.merge!(story)
       end
     end
 

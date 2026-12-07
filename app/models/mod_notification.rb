@@ -24,7 +24,7 @@ class ModNotification < ApplicationRecord
   def should_display?
     case notifiable
     when Story
-      notifiable.merged_story_id.nil?
+      notifiable.headline?
     when Comment
       # hotspots drop out once the comment is moderated or flagged: those are covered elsewhere
       reason == "flagged" || (!notifiable.is_moderated? && !Comment.mod_flagged.exists?(notifiable_id))

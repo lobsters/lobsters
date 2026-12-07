@@ -10,7 +10,7 @@
 </ol>
 
 <div class="story_content">
-  <% if @story.markeddown_description.present? && @story.stories_count == 0 %>
+  <% if @story.markeddown_description.present? && @story.topic.single? %>
     <div class="story_text" id="story_text">
       <%= @story.markeddown_description %>
     </div>
@@ -101,7 +101,7 @@
 <% if !@story.previewing %>
   <% @comments.each_thread(@merged_stories) do |ms, thread| %>
     <% next unless ms.can_be_seen_by_user?(@user) %>
-    <% if @story.stories_count > 0 %>
+    <% if @story.topic.multi? %>
       <ol class="stories">
         <li class="story">
           <div class="story_liner h-entry">

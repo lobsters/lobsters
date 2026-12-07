@@ -21,7 +21,7 @@ describe "merged stories", type: :request do
       post "/stories/#{merged_story.short_id}/upvote"
 
       merged_story.reload
-      expect(merged_story.merged_into_story).to eq story
+      expect(merged_story.headline).to eq story
       expect(merged_story.score).to eq(1)
     end
 
@@ -123,7 +123,7 @@ describe "merged stories", type: :request do
 
     it "leaves the stories out of each other's stories with similar links" do
       old = create(:story, url: "https://example.com", created_at: (Story::RECENT_DAYS + 1).days.ago)
-      create(:story, url: "https://example.com/", merged_story_id: old.id)
+      create(:story, :merged, url: "https://example.com/", merged_into: old)
 
       get Routes.title_path(old)
 
@@ -187,6 +187,14 @@ describe "merged stories", type: :request do
       get Routes.title_path(story)
       expect(response.body).to include("hot dog")
     end
+
+    it "refills the target's page" do
+      sign_in user
+
+      post "/comments", params: {story_id: merged_story.short_id, comment: "hot dog"}
+
+      expect(CachePageJob).to have_been_enqueued.with(Routes.title_path(story))
+    end
   end
 
   it "shows merged stories on some pages" do
@@ -233,7 +241,7 @@ describe "merged stories", type: :request do
   end
 
   it "lists a submitter's own merged stories, but not others' stories merged into theirs" do
-    create(:story, user: story.user, title: "Second helping", merged_into_story: story)
+    create(:story, :merged, user: story.user, title: "Second helping", merged_into: story)
 
     get "/~#{story.user.username}/stories"
 
@@ -264,7 +272,7 @@ describe "merged stories", type: :request do
 
       expect(response).to be_redirect
       expect(Moderation.last).to have_attributes(story: other, reason: "dupe", action: "merged into #{story.short_id} (A comonad is like tapas)")
-      expect(other.reload.merged_into_story).to eq(story)
+      expect(other.reload.headline).to eq(story)
     end
 
     it "drops a merged story's notification from the mod inbox" do
@@ -277,6 +285,22 @@ describe "merged stories", type: :request do
       get "/mod/inbox/all"
 
       expect(titles).to be_empty
+    end
+
+    it "by url" do
+      [
+        "/s/#{story.short_id}",
+        "/s/#{story.short_id}/some_title",
+        "/stories/#{story.short_id}",
+        "https://example.com/s/#{story.short_id}/some_title#c_abcdef",
+        "https://example.com/s/#{story.short_id}/some_title/comments/abcdef"
+      ].each do |url|
+        other = create(:story)
+
+        put mod_story_path(other), params: {story: {merge_story_short_id: url, moderation_reason: "dupe"}}
+
+        expect(other.reload.headline).to eq(story)
+      end
     end
 
     it "can unmerge stories" do
@@ -292,14 +316,87 @@ describe "merged stories", type: :request do
       expect(response.body).to include("Hot take")
     end
 
-    it "refuses to merge a story into itself" do
+    it "refuses to merge a story into itself, and shows the field again" do
       put "/mod/stories/#{story.short_id}", params: {story: {merge_story_short_id: story.short_id, moderation_reason: "oops"}}
 
       expect(response).to be_successful
       expect(response.body).to include("id cannot be itself")
+      expect(page.at_css("input[name='story[merge_story_short_id]']")["value"]).to eq(story.short_id)
 
       get Routes.title_path(story)
       expect(response).to be_successful
+    end
+
+    it "logs an edit and a merge as one modlog entry" do
+      other = create(:story, title: "Hot take")
+
+      put mod_story_path(other), params: {story: {title: "Tepid opinion", merge_story_short_id: story.short_id, moderation_reason: "dupe"}}
+
+      expect(Moderation.where(story: other).pluck(:action)).to eq(
+        ["changed title from \"Hot take\" to \"Tepid opinion\", merged into #{story.short_id} (A comonad is like tapas)"]
+      )
+    end
+
+    it "keeps the merge when the field names no story" do
+      put mod_story_path(merged_story), params: {story: {merge_story_short_id: "nosuch", moderation_reason: "typo"}}
+
+      expect(merged_story.reload.headline).to eq(story)
+    end
+
+    it "merges a story it deletes" do
+      other = create(:story, title: "Hot take")
+
+      patch mod_story_destroy_path(other), params: {story: {merge_story_short_id: story.short_id, moderation_reason: "dupe"}}
+
+      expect(response).to be_redirect
+      expect(other.reload).to be_is_deleted
+      expect(other.headline).to eq(story)
+      expect(Moderation.where(story: other).pluck(:action)).to eq(
+        ["deleted story, merged into #{story.short_id} (A comonad is like tapas)"]
+      )
+    end
+
+    it "unmerges a story it deletes with the field cleared" do
+      patch mod_story_destroy_path(merged_story), params: {story: {merge_story_short_id: "", moderation_reason: "spam"}}
+
+      expect(merged_story.reload).to be_is_deleted
+      expect(merged_story).not_to be_subhead
+      expect_topics_consistent
+    end
+
+    it "refills the page of the topic a story joins and removes the pages of the stories it brings" do
+      other = create(:story)
+      other_merged = create(:story, :merged, merged_into: other)
+      was_dir = ActionController::Base.page_cache_directory
+      Dir.mktmpdir("rspec-") do |dir|
+        ActionController::Base.page_cache_directory = dir
+        [other, other_merged].each do |s|
+          FileUtils.mkdir_p(File.join(dir, "s", s.short_id))
+          File.write(File.join(dir, "s", s.short_id, "#{s.title_as_slug}.html"), "stale")
+        end
+
+        put mod_story_path(other), params: {story: {merge_story_short_id: story.short_id, moderation_reason: "dupe"}}
+
+        expect(CachePageJob).to have_been_enqueued.with(Routes.title_path(story))
+        expect(Dir.children(File.join(dir, "s"))).to be_empty
+      ensure
+        ActionController::Base.page_cache_directory = was_dir
+      end
+    end
+
+    it "refills the pages of an unmerged story and the topic it leaves" do
+      put mod_story_path(merged_story), params: {story: {merge_story_short_id: "", moderation_reason: "not a dupe"}}
+
+      expect(CachePageJob).to have_been_enqueued.with(Routes.title_path(story))
+      expect(CachePageJob).to have_been_enqueued.with(Routes.title_path(merged_story.reload))
+    end
+
+    it "shows the form again when the merge of a story it deletes fails" do
+      patch mod_story_destroy_path(story), params: {story: {merge_story_short_id: story.short_id, moderation_reason: "oops"}}
+
+      expect(response).to be_successful
+      expect(response.body).to include("id cannot be itself")
+      expect(story.reload).not_to be_is_deleted
     end
   end
 end

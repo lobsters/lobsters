@@ -324,13 +324,12 @@ class FakeDataGenerator
     print "Merge Stories "
     5.times do
       print "."
-      story, second_story = stories.reject(&:merged?).sample(2)
+      story, second_story = Story.where(id: stories).reject(&:subhead?).sample(2)
       break if second_story.nil?
-      story.merge_into(second_story)
       story.editing_from_suggestions = true
       story.moderation_reason = Faker::Lorem.sentence(word_count: 5)
       story.tags_was = story.tags.to_a
-      story.save!
+      second_story.topic.merge!(story)
     end
     puts
 

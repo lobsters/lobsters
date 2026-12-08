@@ -149,7 +149,7 @@ describe ApplicationHelper do
   end
 
   describe "comment_score_for_user" do
-    let(:comment) { create(:comment, score: 4) }
+    let(:comment) { create(:comment, create_votes: 3) }
     let(:user) { create(:user) }
 
     it "when user can see the score" do

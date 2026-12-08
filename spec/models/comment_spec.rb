@@ -237,21 +237,59 @@ describe Comment do
     end
   end
 
-  describe "confidence" do
+  describe "update_score_and_recalculate!" do
+    it "counts score and flags from votes" do
+      comment = create(:comment, create_votes: 2, create_flags: 1)
+
+      comment.reload
+
+      expect(comment.score).to eq 2 # author's upvote + 2 - 1
+      expect(comment.flags).to eq 1
+      expect(comment.confidence).to be_within(1e-9).of(Comment.confidence_for(score: 2, flags: 1))
+    end
+
+    it "calculates confidence from votes cast after the comment was loaded" do
+      comment = create(:comment)
+      stale = Comment.find(comment.id)
+      Vote.on(comment:, vote: 1, user: create(:user))
+      Vote.on(comment:, vote: 1, user: create(:user))
+
+      stale.update_score_and_recalculate!(0, 0)
+
+      comment.reload
+      expect(comment.score).to eq 3
+      expect(comment.confidence).to be_within(1e-9).of(Comment.confidence_for(score: 3, flags: 0))
+    end
+
+    it "zeroes the confidence of deleted and moderated comments" do
+      deleted = create(:comment, create_votes: 2, is_deleted: true)
+      moderated = create(:comment, create_votes: 2, is_moderated: true)
+
+      expect(deleted.reload.score).to eq 3
+      expect(deleted.confidence).to eq 0
+      expect(moderated.reload.confidence).to eq 0
+    end
+  end
+
+  describe ".confidence_for" do
     it "is low for flagged comments" do
-      conf = Comment.new(score: -4, flags: 5).calculated_confidence
+      conf = Comment.confidence_for(score: -4, flags: 5)
       expect(conf).to be < 0.3
     end
 
-    it "it is high for upvoted comments" do
-      conf = Comment.new(score: 100, flags: 0).calculated_confidence
+    it "is high for upvoted comments" do
+      conf = Comment.confidence_for(score: 100, flags: 0)
       expect(conf).to be > 0.75
     end
 
-    it "at the scame score, is higher for comments without flags" do
-      upvoted = Comment.new(score: 10, flags: 0).calculated_confidence
-      flagged = Comment.new(score: 10, flags: 4).calculated_confidence
+    it "at the same score, is higher for comments without flags" do
+      upvoted = Comment.confidence_for(score: 10, flags: 0)
+      flagged = Comment.confidence_for(score: 10, flags: 4)
       expect(upvoted).to be > flagged
+    end
+
+    it "is zero for comments without votes" do
+      expect(Comment.confidence_for(score: 0, flags: 0)).to eq 0
     end
   end
 

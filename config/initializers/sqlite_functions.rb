@@ -16,6 +16,10 @@ ActiveSupport.on_load(:active_record) do
         fn.result = (c == 1) ? t : f
       end
 
+      raw_connection.create_function("confidence_for", 2) do |fn, score, flags|
+        fn.result = Comment.confidence_for(score:, flags:).to_f
+      end
+
       raw_connection.create_aggregate("stddev", 1) do
         step do |fn, value|
           next if value.nil?

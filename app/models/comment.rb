@@ -241,7 +241,7 @@ class Comment < ApplicationRecord
   def assign_initial_attributes
     self.short_id = ShortId.new(self.class).generate
     self.score ||= 1 # tests are allowed to fake out the score
-    self.confidence = calculated_confidence
+    self.confidence = Comment.confidence_for(score:, flags:)
     self.last_edited_at = Time.current
 
     if parent_comment.present?
@@ -255,8 +255,7 @@ class Comment < ApplicationRecord
 
   # http://evanmiller.org/how-not-to-sort-by-average-rating.html
   # https://github.com/reddit/reddit/blob/master/r2/r2/lib/db/_sorts.pyx
-  def calculated_confidence
-    return 0 if is_deleted? || is_moderated?
+  def self.confidence_for(score:, flags:)
     # matching the reddit implementation by backing out these numbers from how we cache
     ups = score + flags
     downs = flags
@@ -272,7 +271,6 @@ class Comment < ApplicationRecord
     under = 1.0 + ((1.0 / n) * z * z)
 
     confidence = (left - right) / under
-    # raise "Comment #{id} calculated_confidence #{confidence} out of range (0..1)" unless (0..1).cover? confidence
     confidence.clamp(0..1) # a handful of comments generate tiny negative numbers
   end
 
@@ -364,23 +362,27 @@ class Comment < ApplicationRecord
     super&.html_safe
   end
 
-  # TODO: race condition: if two votes arrive at the same time, the second one
-  # won't take the first's score change into effect for calculated_confidence
-  def update_score_and_recalculate!(score_delta, flag_delta)
-    self.score += score_delta
-    self.flags += flag_delta
-    new_confidence = calculated_confidence
+  def update_score_and_recalculate!(_score_delta, _flag_delta)
     update_query = <<~SQL
       UPDATE comments SET
-        score = (select coalesce(sum(vote), 0) from votes where comment_id = comments.id),
-        flags = (select count(*) from votes where comment_id = comments.id and vote = -1),
-        confidence = ?
-      WHERE id = ?
+        score = counted.score,
+        flags = counted.flags,
+        confidence = CASE WHEN is_deleted OR is_moderated THEN 0
+          ELSE confidence_for(counted.score, counted.flags) END
+      FROM (
+        SELECT coalesce(sum(vote), 0) AS score, count(*) FILTER (WHERE vote = -1) AS flags
+        FROM votes WHERE comment_id = ?
+      ) AS counted
+      WHERE comments.id = ?
+      RETURNING comments.score, comments.flags, comments.confidence
     SQL
-    Comment.connection.exec_update(update_query, nil, [new_confidence, id])
+    updated = Comment.connection.exec_query(update_query, "Comment Recalculate", [id, id]).first
+    assign_attributes(updated)
+    flags_changed = flags_changed?
+    clear_attribute_changes(updated.keys)
     story.update_cached_columns
     ModNotification.notice_comment(self)
-    HotspotIndexJob.perform_later(self) if flag_delta != 0 # may enter or leave mod_flagged
+    HotspotIndexJob.perform_later(self) if flags_changed # may enter or leave mod_flagged
   end
 
   def gone_text

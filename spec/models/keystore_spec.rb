@@ -23,6 +23,11 @@ describe Keystore do
       expect(Keystore.increment_value_for(valid_key, -1)).to eq(5)
       expect(Keystore.increment_value_for(valid_key, 3)).to eq(8)
     end
+
+    it "starts a new key at the amount" do
+      expect(Keystore.increment_value_for(valid_key, 2)).to eq(2)
+      expect(Keystore.value_for(valid_key)).to eq(2)
+    end
   end
 
   describe "should raise error when" do

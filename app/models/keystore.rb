@@ -32,10 +32,11 @@ class Keystore < ApplicationRecord
 
   def self.incremented_value_for(key, amount = 1)
     validate_input_key(key)
-    Keystore.transaction do
-      Keystore.upsert({key: key, value: amount}, on_duplicate: Arel.sql("value = value + excluded.value"))
-      value_for(key)
-    end
+    Keystore.upsert(
+      {key: key, value: amount},
+      on_duplicate: Arel.sql("value = value + excluded.value"),
+      returning: :value
+    ).first["value"]
   end
 
   # deliberately no lock/transaction as TrafficHelper is on the hot path of every request

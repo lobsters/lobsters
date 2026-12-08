@@ -4,6 +4,28 @@ class Topic < ApplicationRecord
 
   validates :headline_id, uniqueness: true
 
+  def self.hotness_for(score:, tags_hotness_mod:, link_from_author:, comment_points:, merged_score:, created_at:)
+    # take each tag's hotness modifier into effect, and give a slight bump to
+    # stories submitted by the author
+    base = tags_hotness_mod + (link_from_author ? 0.25 : 0.0)
+
+    # give the topic's comment votes some weight
+    cpoints = (base < 0) ? 0 : comment_points.to_f * 0.5
+
+    # mix in the scores of the merged stories
+    cpoints += merged_score.to_f
+
+    # if a story has many comments but few votes, it's probably a bad story, so
+    # cap the comment points at the number of upvotes
+    cpoints = [score, cpoints].min
+
+    # don't immediately kill stories at 0 by bumping up score by one
+    order = Math.log([(score + 1).abs + cpoints, 1].max, 10)
+    sign = score <=> 0
+
+    -((order * sign) + base + (created_at.to_f / Story::HOTNESS_WINDOW)).round(7)
+  end
+
   def self.find_by_short_id(short_id)
     short_id = short_id.short_id if short_id.respond_to? :short_id
     Topic.joins(:stories).where(stories: {short_id: short_id}).first

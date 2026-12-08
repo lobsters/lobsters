@@ -589,35 +589,15 @@ class Story < ApplicationRecord
   end
 
   def calculated_hotness
-    # take each tag's hotness modifier into effect, and give a slight bump to
-    # stories submitted by the author
-    base = tags.sum(:hotness_mod) + ((user_is_author? && url.present?) ? 0.25 : 0.0)
-
-    # give a story's comment votes some weight, ignoring submitter's comments
-    cpoints = if base < 0
-      0
-    else
-      topic_comments.where.not(user_id: user_id).sum("comments.score + 1").to_f * 0.5
-    end
-
-    # mix in any stories this one cannibalized
-    cpoints += topic.stories.excluding(self).sum(:score).to_f if topic && !subhead?
-
-    # if a story has many comments but few votes, it's probably a bad story, so
-    # cap the comment points at the number of upvotes
-    cpoints = [score, cpoints].min
-
-    # don't immediately kill stories at 0 by bumping up score by one
-    order = Math.log([(score + 1).abs + cpoints, 1].max, 10)
-    sign = if score > 0
-      1
-    elsif score < 0
-      -1
-    else
-      0
-    end
-
-    -((order * sign) + base + ((created_at || Time.current).to_f / HOTNESS_WINDOW)).round(7)
+    Topic.hotness_for(
+      score:,
+      tags_hotness_mod: tags.sum(:hotness_mod),
+      link_from_author: user_is_author? && url.present?,
+      # ignoring submitter's comments
+      comment_points: topic_comments.where.not(user_id: user_id).sum("comments.score + 1"),
+      merged_score: (topic && !subhead?) ? topic.stories.excluding(self).sum(:score) : 0,
+      created_at: created_at || Time.current
+    )
   end
 
   def can_be_seen_by_user?(user)

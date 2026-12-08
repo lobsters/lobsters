@@ -37,6 +37,31 @@ describe Topic do
     expect_topics_consistent
   end
 
+  describe ".hotness_for" do
+    it "ranks higher scores hotter, which is lower" do
+      created_at = 1.day.ago
+      low = create(:topic, story_attributes: {created_at:})
+      high = create(:topic, story_attributes: {create_votes: 5, created_at:})
+
+      expect(high.headline.calculated_hotness).to be < low.headline.calculated_hotness
+    end
+
+    it "ranks newer stories hotter" do
+      old = create(:topic, story_attributes: {created_at: 2.days.ago})
+      new = create(:topic)
+
+      expect(new.headline.calculated_hotness).to be < old.headline.calculated_hotness
+    end
+
+    it "counts the scores of merged stories" do
+      created_at = 1.day.ago
+      alone = create(:topic, story_attributes: {created_at:})
+      merged = create(:topic, stories_count: 2, story_attributes: {created_at:})
+
+      expect(merged.headline.calculated_hotness).to be < alone.headline.calculated_hotness
+    end
+  end
+
   describe "#merge!" do
     it "merges the story into the topic" do
       headline = create(:story)

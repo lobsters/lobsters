@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_130907) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_214549) do
   create_table "action_mailbox_inbound_emails", force: :cascade do |t|
     t.integer "status", default: 0, null: false
     t.string "message_id", null: false
@@ -415,10 +415,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130907) do
     t.integer "score", default: 1, null: false
     t.integer "flags", default: 0, null: false
     t.boolean "is_moderated", default: false, null: false
-    t.decimal "hotness", precision: 20, scale: 10, default: "0.0", null: false
     t.text "markeddown_description"
     t.integer "comments_count", default: 0, null: false
-    t.bigint "merged_story_id"
     t.datetime "unavailable_at", precision: nil
     t.string "twitter_id", limit: 20
     t.boolean "user_is_author", default: false, null: false
@@ -427,18 +425,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130907) do
     t.string "mastodon_id", limit: 25
     t.bigint "origin_id"
     t.datetime "last_comment_at"
-    t.integer "stories_count", default: 0, null: false
     t.datetime "updated_at", null: false
     t.datetime "last_edited_at", null: false
     t.string "token", null: false
     t.integer "topic_id"
     t.index ["created_at"], name: "index_stories_on_created_at"
     t.index ["domain_id"], name: "index_stories_on_domain_id"
-    t.index ["hotness"], name: "hotness_idx"
     t.index ["id", "is_deleted"], name: "index_stories_on_id_and_is_deleted"
-    t.index ["last_comment_at"], name: "index_stories_on_last_comment_at"
     t.index ["mastodon_id"], name: "index_stories_on_mastodon_id"
-    t.index ["merged_story_id", "hotness"], name: "index_stories_on_merged_story_id_and_hotness"
     t.index ["normalized_url"], name: "index_stories_on_normalized_url"
     t.index ["origin_id"], name: "index_stories_on_origin_id"
     t.index ["score"], name: "index_stories_on_score"
@@ -633,7 +627,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_130907) do
   add_foreign_key "saved_stories", "users"
   add_foreign_key "stories", "domains"
   add_foreign_key "stories", "origins"
-  add_foreign_key "stories", "stories", column: "merged_story_id", on_delete: :nullify
   add_foreign_key "stories", "topics"
   add_foreign_key "stories", "users"
   add_foreign_key "suggested_taggings", "stories"

@@ -43,7 +43,6 @@ class Story < ApplicationRecord
 
   validates :short_id,
     presence: true,
-    uniqueness: {case_sensitive: false},
     length: {maximum: 6}
 
   scope :base, ->(user, unmerged: true) {

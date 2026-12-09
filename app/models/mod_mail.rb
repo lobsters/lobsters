@@ -9,7 +9,7 @@ class ModMail < ApplicationRecord
 
   has_one :mod_activity, inverse_of: :item
 
-  validates :short_id, length: {maximum: 10}, presence: true, uniqueness: true
+  validates :short_id, length: {maximum: 10}, presence: true
   validates :recipients, :subject, presence: true
   validates :subject, length: {maximum: 255}
 

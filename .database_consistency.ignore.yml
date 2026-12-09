@@ -56,9 +56,6 @@ Comment:
   index_comments_on_token:
     UniqueIndexChecker:
       enabled: false
-  lower(short_id):
-    MissingUniqueIndexChecker:
-      enabled: false
   lower(token):
     MissingUniqueIndexChecker:
       enabled: false
@@ -148,9 +145,6 @@ Message:
   index_messages_on_token:
     UniqueIndexChecker:
       enabled: false
-  lower(short_id):
-    MissingUniqueIndexChecker:
-      enabled: false
   lower(token):
     MissingUniqueIndexChecker:
       enabled: false
@@ -165,6 +159,9 @@ ModActivity:
     MissingUniqueIndexChecker:
       enabled: false
 ModMail:
+  index_mod_mails_on_short_id:
+    UniqueIndexChecker:
+      enabled: false
   mod_activity:
     MissingIndexChecker:
       enabled: false
@@ -228,9 +225,6 @@ Story:
       enabled: false
   index_stories_on_token:
     UniqueIndexChecker:
-      enabled: false
-  lower(short_id):
-    MissingUniqueIndexChecker:
       enabled: false
   lower(token):
     MissingUniqueIndexChecker:

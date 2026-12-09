@@ -248,10 +248,10 @@ class FakeDataGenerator
 
     # calculate comment and story scores once at end
     comments.each do |c|
-      c.update_score_and_recalculate!(0, 0)
+      c.update_score_and_recalculate!
     end
     stories.each do |s|
-      s.update_score_and_recalculate!(0, 0)
+      s.update_score_and_recalculate!
     end
 
     print "Hats "

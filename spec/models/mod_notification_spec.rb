@@ -18,7 +18,7 @@ describe ModNotification do
       comment = create(:comment)
       hotspot = ModNotification.notice!(comment, "hotspot").first
       create_list(:vote, 3, comment: comment, story: comment.story, vote: -1, reason: "T")
-      comment.update_score_and_recalculate!(0, 0)
+      comment.update_score_and_recalculate!
       comment.reload
 
       expect(hotspot).not_to be_should_display

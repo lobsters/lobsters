@@ -38,10 +38,10 @@ class Comment < ApplicationRecord
 
   # We log hats before the transaction ends so we can accurately check whether the model changed
   after_save :log_hat_use
-  # Calling :record_initial_upvote from after_commit instead of after_create minimizes how many
-  # queries happen inside the transaction, which seems to be the cause of bug #1238.
+  # after_commit keeps the vote and the recalculation of the story and topic out of the transaction
   after_commit :mark_submitter, :record_initial_upvote, on: :create
-  after_commit :recreate_links, :update_associated_caches
+  after_commit :recreate_links
+  after_commit :update_associated_caches, on: [:update, :destroy]
   after_commit :enqueue_hotspot_index, on: [:create, :update]
 
   scope :deleted, -> { where(is_deleted: true) }
@@ -362,7 +362,7 @@ class Comment < ApplicationRecord
     super&.html_safe
   end
 
-  def update_score_and_recalculate!(_score_delta, _flag_delta)
+  def update_score_and_recalculate!
     update_query = <<~SQL
       UPDATE comments SET
         score = counted.score,
@@ -491,7 +491,7 @@ class Comment < ApplicationRecord
     # not calling Vote.on to save round-trips of validations
     Vote.create! story: story, comment: self, user: user, vote: 1
 
-    update_score_and_recalculate! 0, 0 # trigger db calculation
+    update_score_and_recalculate! # trigger db calculation
   end
 
   def show_score_to_user?(u)
@@ -554,7 +554,7 @@ class Comment < ApplicationRecord
     Comment.record_timestamps = false
 
     self.is_deleted = false
-    update_score_and_recalculate!(0, 0) # restore score for sorting
+    update_score_and_recalculate! # restore score for sorting
 
     if user.is_moderator?
       self.is_moderated = false

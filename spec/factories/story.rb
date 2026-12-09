@@ -14,7 +14,7 @@ FactoryBot.define do
       if evaluator.create_votes > 0 || evaluator.create_flags > 0
         create_list(:vote, evaluator.create_votes, story: story)
         create_list(:vote, evaluator.create_flags, story: story, vote: -1, reason: "S")
-        story.update_score_and_recalculate!(evaluator.create_votes - evaluator.create_flags, evaluator.create_flags)
+        story.update_score_and_recalculate!
       end
     end
 

@@ -112,13 +112,8 @@ class Vote < ApplicationRecord
     v = Vote.where(user_id: user.id, story_id: story_id,
       comment_id: comment&.id).first_or_initialize
 
-    # AR wraps a transaction around INSERTing to votes. I don't know why, but it also SELECTs the
-    # associated story even though there isn't a touch: or callback on the association. This can
-    # lead to a rare deadlock if someone is creating a story at the some time, because that has to
-    # lock the stories table and then votes. This next line eagerly loads the associated story so
-    # the SELECT doesn't happen during the transaction INSERTing to votes. Oddly, this doesn't
-    # happen with associated comments.
-    v.story if story_id.present?
+    v.user = user
+    v.story = comment ? comment.story : story
 
     return if !v.new_record? && v.vote == new_vote # done if there's no change
 
@@ -136,16 +131,6 @@ class Vote < ApplicationRecord
     else
       0
     end
-    flag_delta = if v.vote == -1
-      # we know there's a change, so we must be removing a flag
-      -1
-    elsif new_vote == -1
-      # we know there's a change, so we must be adding a flag
-      1
-    else
-      # change from 1 to 0 or 0 to 1, so number of flags doesn't change
-      0
-    end
 
     if new_vote == 0
       v.destroy!
@@ -156,19 +141,11 @@ class Vote < ApplicationRecord
     end
 
     if update_counters
-      t = v.target
+      t = comment || story
       if v.user_id != t.user_id
         User.update_counters t.user_id, karma: score_delta
       end
-      t.update_score_and_recalculate!(score_delta, flag_delta)
-    end
-  end
-
-  def target
-    if comment_id
-      Comment.find(comment_id)
-    else
-      Story.find(story_id)
+      t.update_score_and_recalculate!
     end
   end
 

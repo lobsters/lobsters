@@ -254,7 +254,7 @@ describe Comment do
       Vote.on(comment:, vote: 1, user: create(:user))
       Vote.on(comment:, vote: 1, user: create(:user))
 
-      stale.update_score_and_recalculate!(0, 0)
+      stale.update_score_and_recalculate!
 
       comment.reload
       expect(comment.score).to eq 3

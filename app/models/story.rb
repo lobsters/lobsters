@@ -697,7 +697,7 @@ class Story < ApplicationRecord
     super&.html_safe
   end
 
-  def update_score_and_recalculate!(score_delta, flag_delta)
+  def update_score_and_recalculate!
     update_query = <<~SQL
       UPDATE stories SET
         score = (

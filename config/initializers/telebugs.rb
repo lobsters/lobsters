@@ -43,7 +43,7 @@ module Telebugs
     config.dsn = Rails.application.credentials.telebugs&.dsn
     config.transport.transport_class = LogReportingFailures
     config.breadcrumbs_logger = [:active_support_logger, :http_logger]
-    config.send_default_pii = true # request headers and IP
+    config.data_collection = Sentry::DataCollection.new # request headers and IP
   end
 end
 

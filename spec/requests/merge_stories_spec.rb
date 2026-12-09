@@ -197,6 +197,8 @@ describe "merged stories", type: :request do
     get "/~#{merged_story.user.username}/stories"
     expect(titles).to eq(["Hot take"])
     expect(page.css(".merge").map(&:text)).to eq(["merged"])
+    get "/domains/#{merged_story.domain.domain}"
+    expect(titles).to eq(["Hot take", "A comonad is like tapas"])
 
     # but mostly we see only the merge target
     get "/"
@@ -207,8 +209,6 @@ describe "merged stories", type: :request do
     get "/active"
     expect(titles).to eq(["A comonad is like tapas"])
     get "/t/#{merged_story.tags.first.tag}"
-    expect(titles).to eq(["A comonad is like tapas"])
-    get "/domains/#{merged_story.domain.domain}"
     expect(titles).to eq(["A comonad is like tapas"])
 
     # search finds the merge target
@@ -260,6 +260,15 @@ describe "merged stories", type: :request do
 
     get "/newest"
     expect(response.body).to include("3 comments", "2 comments")
+  end
+
+  it "lists a merged story on its origin page" do
+    response = create(:story, :merged, title: "Response", url: "https://response.example.org/1", merged_into: story)
+    response.update_columns(origin_id: create(:origin, domain: response.domain, identifier: "response.example.org/q").id)
+
+    get "/origins/response.example.org/q"
+
+    expect(titles).to eq(["Response"])
   end
 
   describe "mod merging stories" do

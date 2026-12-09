@@ -305,6 +305,18 @@ describe Story do
     expect(mod_log.action).to_not match(/normalize/)
   end
 
+  describe "#public_similar_stories" do
+    it "lists the similar headline stories that the user can see" do
+      old = {url: "https://example.com", created_at: (Story::RECENT_DAYS + 1).days.ago}
+      similar = create(:story, **old)
+      create(:story, :merged, **old)
+      create(:story, :deleted, **old)
+      story = create(:story, url: "https://example.com/")
+
+      expect(story.public_similar_stories(nil)).to eq([similar])
+    end
+  end
+
   describe "#similar_stories" do
     it "finds stories with similar URLs" do
       s1 = create(:story, url: "https://example.com", created_at: (Story::RECENT_DAYS + 1).days.ago)
@@ -518,53 +530,17 @@ describe Story do
   describe "scopes" do
     context "recent" do
       it "returns the newest stories that have not yet reached the front page" do
-        create(:story, title: "Front Page")
-        create(:story, title: "Front Page 2")
+        front_page = [create(:story, title: "Front Page"), create(:story, title: "Front Page 2")]
         flagged = create(:story, title: "New Story", score: -2, flags: 3)
-        expect(Story.front_page).to_not include(flagged)
 
-        expect(Story.recent).to include(flagged)
-        expect(Story.recent).to_not include(Story.front_page)
-      end
-    end
-
-    describe "hidden" do
-      let(:tag) { create :tag }
-      let(:story1) { create(:story, title: "Hello 1", url: "http://example.com/1", tags: [tag]) }
-      let(:story2) { create(:story, title: "Hello 2", url: "http://example.com/2", tags: [tag]) }
-      let(:user) { create(:user) }
-
-      before do
-        create_list(:comment, 2, story: story2, create_votes: 1)
-        story1.update!(created_at: Time.zone.at(0))
-        story2.update!(created_at: Time.zone.at(0))
-
-        [story1, story2].each { |story| HiddenStory.hide_story_for_user(story, user) }
-
-        Story.recalculate_all_hotnesses!
+        expect(Topic.front_page).to match_array(front_page.map(&:topic))
+        expect(Story.recent).to eq([flagged])
       end
 
-      context "exclude tags are empty" do
-        subject(:stories) { Story.hidden(user) }
+      it "includes a merged story when its topic is on the front page" do
+        merged = create(:story, :merged)
 
-        it { expect(stories.size).to eq(2) }
-
-        it { expect(stories.first).to eq(story2) }
-
-        it { expect(stories.last).to eq(story1) }
-      end
-
-      context "excluded tags are provided" do
-        let(:excluded_tag) { create :tag }
-        let!(:story3) { create :story, title: "Hello 3", tags: [excluded_tag] }
-
-        subject(:stories) { Story.hidden(user, [excluded_tag]) }
-
-        it { expect(stories.size).to eq(2) }
-
-        it { expect(stories.first).to eq(story2) }
-
-        it { expect(stories.last).to eq(story1) }
+        expect(Story.recent).to eq([merged])
       end
     end
 
@@ -599,60 +575,6 @@ describe Story do
       end
     end
 
-    describe "active" do
-      let(:user) { create :user }
-
-      it "is ordered by most-recent comment" do
-        older_story = create(:story)
-        newer_story = create(:story)
-        older_comment = create(:comment, story: newer_story, created_at: 1.minute.ago)
-        newer_comment = create(:comment, story: older_story)
-
-        expect(Story.active(user)).to eq([newer_comment.story, older_comment.story])
-      end
-
-      it "does not show hidden stories" do
-        hidden_story = create(:story)
-        normal_story = create(:story)
-        create(:comment, story: hidden_story)
-        normal_comment = create(:comment, story: normal_story)
-
-        HiddenStory.hide_story_for_user(hidden_story, hidden_story.user)
-        hidden_story_user = User.find_by(id: hidden_story.user_id)
-
-        expect(Story.active(hidden_story_user)).to eq([normal_comment.story])
-      end
-    end
-
-    describe "saved" do
-      let(:user) { create(:user) }
-      let(:first_story) { create(:story) }
-      let(:second_story) { create(:story) }
-
-      before do
-        create_list(:comment, 2, story: second_story, create_votes: 1)
-        [first_story, second_story].each do |story|
-          story.update!(created_at: Time.zone.at(0))
-        end
-
-        Story.recalculate_all_hotnesses!
-      end
-
-      it "is ordered by hotness" do
-        [first_story, second_story].each do |story|
-          SavedStory.create!(user: user, story: story)
-        end
-
-        expect(Story.saved(user)).to eq([second_story, first_story])
-      end
-
-      it "shows only saved stories" do
-        SavedStory.create!(user: user, story: first_story)
-
-        expect(Story.saved(user)).to eq([first_story])
-      end
-    end
-
     describe "newest_by_user" do
       let(:user) { create(:user) }
       let(:submitter) { create(:user) }
@@ -676,66 +598,6 @@ describe Story do
       it "users don't see others' deleted stories" do
         create(:story, user: submitter, title: "deleted story", is_deleted: 1)
         expect(story_titles_from(basic: nil, submitter:)).not_to include("deleted story")
-      end
-    end
-
-    describe "tagged" do
-      let(:user) { create :user }
-
-      it "only selects tagged stories" do
-        other_story = create(:story)
-        tag = create(:tag)
-        story = create(:story, user:, title: "A story", tags: [tag])
-
-        tagged = Story.tagged(user, [tag])
-
-        expect(tagged.count).to be 1
-        expect(tagged.first).to eq story
-      end
-
-      it "selects unique tagged stories" do
-        tag1 = create(:tag)
-        tag2 = create(:tag)
-        story = create(:story, user:, title: "A story", tags: [tag1, tag2])
-
-        tagged = Story.tagged(user, [tag1, tag2])
-
-        expect(tagged.count).to be 1
-        expect(tagged.first).to eq story
-      end
-    end
-
-    describe "top" do
-      let(:user) { create :user }
-
-      it "selects stories from the given interval" do
-        create_list :story, 2, user:, created_at: 3.months.ago
-        story = create :story, user:, created_at: 2.days.ago
-
-        stories = Story.top(user, dur: 7, intv: "day")
-
-        expect(stories.count).to eq(1)
-        expect(stories.first).to eq(story)
-      end
-
-      it "raise the ArgumentError exception when inveral unit value is invalid" do
-        expect { Story.top(user, dur: 7, intv: "wrong") }.to raise_error(ArgumentError)
-      end
-    end
-
-    describe ".categories" do
-      let(:user) { create :user }
-
-      it "selects unique stories based on categories" do
-        tag1 = create(:tag)
-        tag2 = create(:tag)
-        category = create(:category, tags: [tag1, tag2])
-        story = create(:story, user:, title: "A story", tags: [tag1, tag2])
-
-        stories = Story.categories(user, [category])
-
-        expect(stories.count).to eq 1
-        expect(stories.first).to eq story
       end
     end
   end

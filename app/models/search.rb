@@ -223,7 +223,7 @@ class Search
   end
 
   def perform_story_search!
-    query = Story.base(@searcher).for_presentation
+    query = Topic.base(@searcher)
 
     terms = []
     n_domains = 0
@@ -242,11 +242,11 @@ class Search
       when :domain
         n_domains += 1
         return invalid("A story can't be from multiple domains at once") if n_domains > 1
-        query.joins!(:domain).where!(domains: {domain: value.to_s})
+        query.merge!(Story.joins(:domain).where(domains: {domain: value.to_s}))
       when :submitter, :user
         n_submitters += 1
         return invalid("A story only has one submitter") if n_submitters > 1
-        query.joins!(:user).where!(user: {username: value.to_s})
+        query.merge!(Story.joins(:user).where(user: {username: value.to_s}))
       when :tag
         n_tags += 1
         tags ||= Tag.none.select(:id)
@@ -256,10 +256,10 @@ class Search
         next if title_shortword? value
         title = true
         value = flatten_title value
-        query = query.search("title: #{value}")
+        query.merge!(Story.search("title: #{value}"))
       when :url
         url = true
-        query.and!(
+        query.merge!(
           Story.where(url: value.to_s)
             .or(Story.where(normalized_url: Utils.normalize(value)))
         )
@@ -276,7 +276,7 @@ class Search
       end
     end
     if terms.any?
-      query = query.search(terms.join(" and "))
+      query.merge!(Story.search(terms.join(" and ")))
     end
     if tags
       # This searches tags by subquery because otherwise Rails recognizes the join against tags and
@@ -309,21 +309,19 @@ class Search
 
     case order
     when :newest
-      query.order!(id: :desc)
+      query.merge!(Story.order(id: :desc))
     when :relevance
       # relevance is undefined without search terms so sort by score
       if terms.any?
         query.order!(:rank)
       else
-        query.order!(score: :desc)
+        query.merge!(Story.order(score: :desc))
       end
     when :score
-      query.order!(score: :desc)
+      query.merge!(Story.order(score: :desc))
     end
 
-    query.limit!(per_page)
-    query.offset!((page - 1) * per_page)
-    query
+    query.limit(per_page).offset((page - 1) * per_page).for_presentation(@searcher).to_a
   end
 
   def results

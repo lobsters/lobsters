@@ -32,30 +32,30 @@ describe "home routing" do
 
   it "routes categories" do
     expect(get("/categories/new")).to route_to("categories#new", format: "html")
-    expect(get("/categories/foo,bar-baz")).to route_to("home#category", category: "foo,bar-baz", format: nil)
+    expect(get("/categories/foo,bar-baz")).to route_to("topics#category", category: "foo,bar-baz", format: nil)
     expect(get("/categories/a%00b")).not_to be_routable
     expect(get("/categories/a%7Bb/edit")).not_to be_routable
   end
 
   describe "top" do
     it "routes /top" do
-      expect(get("/top")).to route_to("home#top", format: nil)
+      expect(get("/top")).to route_to("topics#top", format: nil)
     end
 
     it "routes /top.rss" do
-      expect(get("/top.rss")).to route_to("home#top", format: "rss")
+      expect(get("/top.rss")).to route_to("topics#top", format: "rss")
     end
 
     it "routes /top/1w" do
-      expect(get("/top/1w")).to route_to("home#top", length: "1w", format: nil)
+      expect(get("/top/1w")).to route_to("topics#top", length: "1w", format: nil)
     end
 
     it "routes /top/1w.rss" do
-      expect(get("/top/1w.rss")).to route_to("home#top", length: "1w", format: "rss")
+      expect(get("/top/1w.rss")).to route_to("topics#top", length: "1w", format: "rss")
     end
 
     it "routes /top/1w/page/2" do
-      expect(get("/top/1w/page/2")).to route_to("home#top", length: "1w", page: "2", format: nil)
+      expect(get("/top/1w/page/2")).to route_to("topics#top", length: "1w", page: "2", format: nil)
     end
 
     it "doesn't route junk lengths" do
@@ -65,7 +65,7 @@ describe "home routing" do
     end
 
     it "generates the correct path for paginated top stories" do
-      expect(url_for(controller: "home", action: "top", length: "1w", page: 2, only_path: true)).to eq("/top/1w/page/2")
+      expect(url_for(controller: "topics", action: "top", length: "1w", page: 2, only_path: true)).to eq("/top/1w/page/2")
     end
   end
 

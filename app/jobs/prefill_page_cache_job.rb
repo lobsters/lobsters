@@ -10,10 +10,10 @@ class PrefillPageCacheJob < ApplicationJob
   end
 
   def paths
-    hottest = Story.front_page
-    active = Story.active(nil).limit(Story::PER_PAGE)
+    hottest = Topic.front_page
+    active = Topic.active(nil).limit(Story::PER_PAGE)
 
     %w[/ /active /recent /comments /newest /users] +
-      (hottest + active).uniq.map { |s| Routes.title_path s }
+      (hottest + active).uniq.map { Routes.title_path it.headline }
   end
 end

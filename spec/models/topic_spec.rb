@@ -271,4 +271,174 @@ describe Topic do
       expect { story.topic.unmerge!(story) }.not_to change { story.reload.topic_id }
     end
   end
+
+  describe ".base" do
+    let(:user) { create(:user) }
+    let(:mod) { create(:user, :moderator) }
+    let!(:stories) {
+      [
+        create(:story),
+        create(:story, :deleted),
+        create(:story, :deleted, user: user),
+        create(:story, score: -1, user: create(:user, :banned)),
+        create(:story, :merged)
+      ]
+    }
+
+    it "lists the topics whose headline story the user can see" do
+      [nil, user, mod].each do |viewer|
+        visible = Topic.includes(:headline).select { it.headline.can_be_seen_by_user?(viewer) }
+
+        expect(Topic.base(viewer)).to match_array(visible)
+      end
+    end
+  end
+
+  describe ".hottest" do
+    let(:user) { create(:user) }
+    let(:cold) { create(:story, created_at: 3.days.ago) }
+    let(:hot) { create(:story) }
+
+    it "orders topics by hotness" do
+      expect(Topic.hottest).to eq([hot.topic, cold.topic])
+    end
+
+    it "leaves out a topic whose headline story is negative, hidden by the user or has an excluded tag" do
+      tag = create(:tag)
+      create(:story, score: -1)
+      create(:story, tags: [tag])
+      HiddenStory.hide_story_for_user(cold, user)
+
+      expect(Topic.hottest(user, [tag.id])).to eq([hot.topic])
+    end
+  end
+
+  describe ".active" do
+    let(:user) { create(:user) }
+    let(:quiet) { create(:story) }
+    let(:busy) { create(:story) }
+
+    before do
+      create(:comment, story: quiet, created_at: 1.hour.ago)
+      create(:comment, story: busy)
+    end
+
+    it "orders topics by the newest comment on any of their stories" do
+      expect(Topic.active(nil)).to eq([busy.topic, quiet.topic])
+
+      merged = create(:story, :merged, merged_into: quiet)
+      create(:comment, story: merged, created_at: 1.minute.from_now)
+
+      expect(Topic.active(nil)).to eq([quiet.topic, busy.topic])
+    end
+
+    it "leaves out a topic whose headline story is hidden by the user or has an excluded tag" do
+      tag = create(:tag)
+      create(:story, tags: [tag])
+      HiddenStory.hide_story_for_user(busy, user)
+
+      expect(Topic.active(user, [tag.id])).to eq([quiet.topic])
+    end
+  end
+
+  describe ".tagged" do
+    it "lists the topics whose headline story has one of the tags, newest first" do
+      tags = create_list(:tag, 2)
+      older = create(:story, tags: tags, created_at: 1.day.ago)
+      newer = create(:story, tags: [tags.first])
+      create(:story)
+      create(:story, tags: tags, score: -1)
+      create(:story, :merged, tags: tags)
+
+      expect(Topic.tagged(nil, tags)).to eq([newer.topic, older.topic])
+    end
+  end
+
+  describe ".categories" do
+    it "lists the topics whose headline story has a tag of one of the categories" do
+      tags = create_list(:tag, 2)
+      category = create(:category, tags: tags)
+      story = create(:story, tags: tags)
+      create(:story)
+
+      expect(Topic.categories(nil, [category])).to eq([story.topic])
+    end
+  end
+
+  describe ".top" do
+    it "orders the topics of the interval by the score of the headline story" do
+      create(:story, created_at: 3.months.ago, score: 9)
+      low = create(:story, created_at: 2.days.ago, score: 2)
+      high = create(:story, created_at: 3.days.ago, score: 5)
+
+      expect(Topic.top(nil, {dur: 7, intv: "day"})).to eq([high.topic, low.topic])
+    end
+
+    it "raises on an interval that is not known" do
+      expect { Topic.top(nil, {dur: 7, intv: "wrong"}) }.to raise_error(ArgumentError)
+    end
+  end
+
+  describe ".hidden and .saved" do
+    let(:user) { create(:user) }
+    let(:cold) { create(:story, created_at: 3.days.ago) }
+    let(:hot) { create(:story) }
+    let(:merged) { create(:story).tap { create(:story).topic.merge!(it) } }
+
+    it "lists the topics whose headline story the user hid, by hotness" do
+      [cold, hot, merged].each { HiddenStory.hide_story_for_user(it, user) }
+
+      expect(Topic.hidden(user)).to eq([hot.topic, cold.topic])
+      expect(Topic.hidden(nil)).to be_empty
+    end
+
+    it "lists the topics whose headline story the user saved, by hotness" do
+      [cold, hot, merged].each { SavedStory.save_story_for_user(it.id, user.id) }
+
+      expect(Topic.saved(user)).to eq([hot.topic, cold.topic])
+      expect(Topic.saved(nil)).to be_empty
+    end
+
+    it "leaves out a topic whose headline story has an excluded tag" do
+      tag = create(:tag)
+      tagged = create(:story, tags: [tag])
+      [hot, tagged].each do
+        HiddenStory.hide_story_for_user(it, user)
+        SavedStory.save_story_for_user(it.id, user.id)
+      end
+
+      expect(Topic.hidden(user, [tag.id])).to eq([hot.topic])
+      expect(Topic.saved(user, [tag.id])).to eq([hot.topic])
+    end
+  end
+
+  describe ".to_mastodon" do
+    it "lists the hottest new topics whose headline story has 2 points and is not posted" do
+      story = create(:story, score: 2)
+      create(:story, score: 1)
+      create(:story, score: 2, mastodon_id: "1")
+      create(:story, score: 2, created_at: 3.days.ago)
+      create(:story, score: 2, tags: [create(:tag, tag: "meta")])
+      create(:story, :merged, score: 2)
+
+      expect(Topic.to_mastodon).to eq([story.topic])
+    end
+  end
+
+  describe ".hydrate" do
+    it "selects the user's vote, hide and save of each topic's headline story" do
+      user = create(:user)
+      voted, hidden, saved = create_list(:story, 3)
+      Vote.on(vote: 1, user:, story: voted)
+      HiddenStory.hide_story_for_user(hidden, user)
+      SavedStory.save_story_for_user(saved.id, user.id)
+
+      topics = Topic.order(:id).hydrate(user)
+
+      expect(topics.map(&:headline)).to eq([voted, hidden, saved])
+      expect(topics.map(&:current_upvoted?)).to eq([true, false, false])
+      expect(topics.map(&:is_hidden_by_cur_user)).to eq([false, true, false])
+      expect(topics.map(&:is_saved_by_cur_user)).to eq([false, false, true])
+    end
+  end
 end

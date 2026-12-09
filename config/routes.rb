@@ -1,5 +1,5 @@
 Rails.application.routes.draw do
-  root to: "home#index",
+  root to: "topics#index",
     protocol: (Rails.application.config.force_ssl ? "https://" : "http://"),
     as: "root"
 
@@ -29,22 +29,22 @@ Rails.application.routes.draw do
     } do
     get "/404" => "about#four_oh_four", :via => :all
 
-    get "/rss" => "home#index", :format => "rss"
-    get "/hottest" => "home#index", :format => "json"
+    get "/rss" => "topics#index", :format => "rss"
+    get "/hottest" => "topics#index", :format => "json"
 
-    get "/page/:page" => "home#index", :format => /html|json|rss/
+    get "/page/:page" => "topics#index", :format => /html|json|rss/
 
-    get "/active" => "home#active", :format => /html|json/
-    get "/active/page/:page" => "home#active", :format => /html|json/
+    get "/active" => "topics#active", :format => /html|json/
+    get "/active/page/:page" => "topics#active", :format => /html|json/
     get "/newest" => "home#newest", :format => /html|json|rss/
     get "/newest/page/:page" => "home#newest", :format => /html|json|rss/
     get "/recent" => "home#recent"
     get "/recent/page/:page" => "home#recent"
-    get "/hidden" => "home#hidden"
-    get "/hidden/page/:page" => "home#hidden"
+    get "/hidden" => "topics#hidden"
+    get "/hidden/page/:page" => "topics#hidden"
 
-    get "/saved" => "home#saved", :format => /html|json|rss/
-    get "/saved/page/:page" => "home#saved", :format => /html|json|rss/
+    get "/saved" => "topics#saved", :format => /html|json|rss/
+    get "/saved/page/:page" => "topics#saved", :format => /html|json|rss/
     get "/upvoted/stories" => "home#upvoted", :format => /html|json|rss/
     get "/upvoted/stories/page/:page" => "home#upvoted", :format => /html|json|rss/
     get "/upvoted/comments" => "comments#upvoted", :format => /html|rss/
@@ -54,7 +54,7 @@ Rails.application.routes.draw do
 
     get "/top/rss", to: redirect("/top.rss", status: 301)
     get "/top/:length/rss", to: redirect("/top/%{length}.rss", status: 301)
-    get "/top(/:length(/page/:page))" => "home#top", :as => "top", :format => /html|rss/
+    get "/top(/:length(/page/:page))" => "topics#top", :as => "top", :format => /html|rss/
 
     get "/threads" => "comments#user_threads"
 
@@ -84,10 +84,10 @@ Rails.application.routes.draw do
     match "/login/set_new_password" => "login#set_new_password",
       :as => "set_new_password", :via => [:get, :post]
 
-    get "/t/:tag" => "home#single_tag", :as => "tag", :constraints => {tag: Tag::TAG_FORMAT}, :format => /html|json|rss/
-    get "/t/:tag/page/:page" => "home#single_tag", :constraints => {tag: Tag::TAG_FORMAT}, :format => /html|json|rss/
-    get "/t/:tag" => "home#multi_tag", :as => "multi_tag", :format => /html|json|rss/
-    get "/t/:tag/page/:page" => "home#multi_tag", :format => /html|json|rss/
+    get "/t/:tag" => "topics#single_tag", :as => "tag", :constraints => {tag: Tag::TAG_FORMAT}, :format => /html|json|rss/
+    get "/t/:tag/page/:page" => "topics#single_tag", :constraints => {tag: Tag::TAG_FORMAT}, :format => /html|json|rss/
+    get "/t/:tag" => "topics#multi_tag", :as => "multi_tag", :format => /html|json|rss/
+    get "/t/:tag/page/:page" => "topics#multi_tag", :format => /html|json|rss/
 
     get "/domain/:domain_name(.:format)", to: redirect("/domains/%{domain_name}"), format: /html|json|rss/
     get "/domain/:domain_name/page/:page", to: redirect("/domains/%{domain_name}/page/%{page}")
@@ -223,7 +223,7 @@ Rails.application.routes.draw do
 
     get "/categories/new" => "categories#new", :as => "new_category"
     get "/categories/:category_name/edit" => "categories#edit", :as => "edit_category"
-    get "/categories/:category" => "home#category", :as => :category, :format => /html|json|rss/
+    get "/categories/:category" => "topics#category", :as => :category, :format => /html|json|rss/
     post "/categories" => "categories#create"
     post "/categories/:category_name" => "categories#update", :as => "update_category"
 

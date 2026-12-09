@@ -143,14 +143,14 @@ describe Search do
     search = Search.new({q: "unique", what: "stories"}, @alice)
 
     expect(search.results.length).to eq(1)
-    expect(search.results.first.title).to eq("unique")
+    expect(search.results.first.headline.title).to eq("unique")
   end
 
   it "can search for multitagged stories" do
     search = Search.new({q: "multitag", what: "stories"}, @alice)
 
     expect(search.results.length).to eq(1)
-    expect(search.results.first.title).to eq("multitag term1 t1 t2")
+    expect(search.results.first.headline.title).to eq("multitag term1 t1 t2")
   end
 
   it "can search for stories by domain" do
@@ -159,20 +159,20 @@ describe Search do
     search = Search.new({q: "term1 lobste.rs", what: "stories"}, @alice)
 
     expect(search.results.length).to eq(1)
-    expect(search.results.first.title).to eq("term1 domain2")
+    expect(search.results.first.headline.title).to eq("term1 domain2")
 
     # Old, explicit "domain:" syntax
     search = Search.new({q: "term1 domain:lobste.rs", what: "stories"}, @alice)
 
     expect(search.results.length).to eq(1)
-    expect(search.results.first.title).to eq("term1 domain2")
+    expect(search.results.first.headline.title).to eq("term1 domain2")
   end
 
   it "can search for stories by submitter" do
     search = Search.new({q: "submitter:bob", what: "stories"}, nil)
 
     expect(search.results.length).to eq(2)
-    expect(search.results.map(&:title).sort).to eq(["term1 t2", "unique"])
+    expect(search.results.map { it.headline.title }.sort).to eq(["term1 t2", "unique"])
   end
 
   it "can search for stories by tag" do
@@ -184,7 +184,7 @@ describe Search do
     # story.tags, causing stories to only have the searched-for tags
     multi_tag_res = search.results.select { |res| res.id == @multi_tag.id }
     expect(multi_tag_res.length).to eq(1)
-    expect(multi_tag_res.first.tags.map(&:tag).sort).to eq(["tag1", "tag2"])
+    expect(multi_tag_res.first.headline.tags.map(&:tag).sort).to eq(["tag1", "tag2"])
   end
 
   it "should return only stories with both tags if multiple tags are present" do
@@ -203,7 +203,7 @@ describe Search do
     search = Search.new({q: "title:unique", what: "stories"}, @alice)
 
     expect(search.results.length).to eq(1)
-    expect(search.results.first.title).to eq("unique")
+    expect(search.results.first.headline.title).to eq("unique")
   end
 
   it "does not issue a title search for short words" do
@@ -217,21 +217,21 @@ describe Search do
     search = Search.new({q: 'title:"term1 t2"', what: "stories"}, @alice)
 
     expect(search.results.length).to eq(1)
-    expect(search.results.first.title).to eq("term1 t2")
+    expect(search.results.first.headline.title).to eq("term1 t2")
   end
 
   it "can search for stories by url" do
     search = Search.new({q: "term1 https://lobste.rs/1", what: "stories"}, @alice)
 
     expect(search.results.length).to eq(1)
-    expect(search.results.first.title).to eq("term1 domain2")
+    expect(search.results.first.headline.title).to eq("term1 domain2")
   end
 
   it "can search for stories ordering by relevance" do
     search = Search.new({q: "unique", what: "stories", order: "relevance"}, @alice)
 
     expect(search.results.length).to eq(1)
-    expect(search.results.first.title).to eq("unique")
+    expect(search.results.first.headline.title).to eq("unique")
   end
 
   it "can search for comments" do

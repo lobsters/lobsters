@@ -45,10 +45,8 @@ class Story < ApplicationRecord
     presence: true,
     length: {maximum: 6}
 
-  scope :base, ->(user, unmerged: true) {
-    q = includes(:hidings, :story_text, :user).preload(:topic).visible_to(user).mod_preload?(user)
-    q = q.unmerged if unmerged
-    q
+  scope :base, ->(user) {
+    includes(:hidings, :story_text, :user).preload(:topic).visible_to(user).mod_preload?(user)
   }
   scope :for_presentation, -> {
     includes(:domain, :origin, :hidings, :user, :tags, taggings: :tag).preload(:topic)
@@ -91,59 +89,17 @@ class Story < ApplicationRecord
       user ? q.or(where(user: user)) : q
     end
   }
-  scope :unmerged, -> { where("stories.id = (select headline_id from topics where topics.id = stories.topic_id)") }
   # an unsaved story can't be part of a topic
   scope :outside_topic_of, ->(story) { story.topic_id ? where.not(topic_id: story.topic_id) : all }
-  scope :positive_ranked, -> { where("score >= 0") }
+  scope :positive_ranked, -> { where("stories.score >= 0") }
   scope :low_scoring, ->(max = 5) { where("score < ?", max) }
-  scope :front_page, -> { hottest.limit(PER_PAGE) }
-  scope :hottest, ->(user = nil, exclude_tags = nil) {
+  scope :recent, ->(user = nil, exclude_tags = nil) {
+    front_page = Topic.front_page.pluck(:headline_id)
     base(user).not_hidden_by(user)
-      .filter_tags(exclude_tags || [])
-      .positive_ranked
-      .order(:hotness)
-  }
-
-  scope :tagged, ->(user, tags) {
-    base(user)
-      .positive_ranked
-      .where(
-        Tagging
-          .where("story_id = stories.id")
-          .where(tag_id: tags)
-          .arel.exists
-      )
-      .order(created_at: :desc)
-  }
-
-  scope :top, ->(user, length, exclude_tags = nil) {
-    raise ArgumentError, "Invalid interval" unless IntervalHelper::TIME_INTERVALS.value?(length[:intv].capitalize)
-
-    top = base(user)
-      .where("created_at >= datetime('now', ?)", "-#{length[:dur]} #{length[:intv].upcase}")
-      .filter_tags(exclude_tags || [])
-    top.order(score: :desc)
-  }
-
-  scope :categories, ->(user, categories) {
-    base(user)
-      .positive_ranked
-      .where(
-        Tagging
-          .joins(:tag)
-          .where("story_id = stories.id")
-          .where(tag: {category_id: categories})
-          .arel.exists
-      )
-      .order(created_at: :desc)
-  }
-
-  scope :recent, ->(user = nil, exclude_tags = nil, unmerged: true) {
-    base(user, unmerged: unmerged).not_hidden_by(user)
       .filter_tags(exclude_tags || [])
       .low_scoring
       .where("created_at >= ?", 10.days.ago)
-      .where.not(id: front_page.ids)
+      .where.not(id: front_page)
       .order("stories.created_at DESC")
   }
   scope :filter_tags, ->(tags) {
@@ -177,39 +133,10 @@ class Story < ApplicationRecord
   scope :saved_by, ->(user) {
     user.nil? ? none : joins(:savings).merge(SavedStory.by(user))
   }
-  scope :to_mastodon, -> {
-    hottest(nil, Tag.where(tag: "meta").ids)
-      .where(mastodon_id: nil)
-      .where("score >= 2")
-      .where("created_at >= ?", 2.days.ago)
-      .limit(10)
-  }
-
-  scope :hidden, ->(user, exclude_tags = nil) {
-    base(user)
-      .hidden_by(user)
-      .filter_tags(exclude_tags || [])
-      .order(:hotness)
-  }
-
   scope :newest, ->(user, exclude_tags = nil) {
-    base(user, unmerged: false)
+    base(user)
       .filter_tags(exclude_tags || [])
       .order(id: :desc)
-  }
-
-  scope :active, ->(user, exclude_tags = []) {
-    base(user)
-      .where.not(id: hidden_by(user).select(:id))
-      .filter_tags(exclude_tags)
-      .order(last_comment_at: :desc)
-  }
-
-  scope :saved, ->(user, exclude_tags = []) {
-    base(user)
-      .saved_by(user)
-      .filter_tags(exclude_tags)
-      .order(:hotness)
   }
 
   scope :newest_by_user, ->(user, submitter) {
@@ -238,7 +165,7 @@ class Story < ApplicationRecord
   validates :mastodon_id, length: {maximum: 25, allow_nil: true}
   validates :twitter_id, length: {maximum: 20, allow_nil: true}
   validates :is_deleted, :is_moderated, :user_is_author, :user_is_following, inclusion: {in: [true, false]}
-  validates :score, :flags, :hotness, :comments_count, presence: true
+  validates :score, :flags, :comments_count, presence: true
   validates :normalized_url, length: {maximum: 255, allow_nil: true}
   validates :last_edited_at, presence: true
 
@@ -512,7 +439,7 @@ class Story < ApplicationRecord
   end
 
   def public_similar_stories(user)
-    @_public_similar_stories ||= similar_stories.base(user)
+    @_public_similar_stories ||= Topic.base(user).merge(similar_stories.unscope(:preload)).for_presentation(user).map(&:headline)
   end
 
   def is_resubmit?

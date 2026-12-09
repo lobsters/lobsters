@@ -16,9 +16,9 @@ class SearchController < ApplicationController
     if @user && @search.results
       @title = "Search results" if !params[:what].nil?
       if @search.what == :stories
-        votes = Vote.story_votes_by_user_for_story_ids_hash(@user.id, @search.results.map(&:id))
+        votes = Vote.story_votes_by_user_for_story_ids_hash(@user.id, @search.results.map(&:headline_id))
         @search.results.each do |r|
-          r.current_vote, r.current_vote_reason = votes[r.id]&.values_at(:vote, :reason)
+          r.current_vote, r.current_vote_reason = votes[r.headline_id]&.values_at(:vote, :reason)
         end
       else
         @results = CommentVoteHydrator.new(@search.results, @user)

@@ -6,7 +6,7 @@ require File.expand_path("../../config/environment", __FILE__)
 
 exit unless Mastodon.enabled? && Rails.application.credentials.mastodon.bot_name
 
-Story.to_mastodon.each_with_index do |s, i|
+Topic.to_mastodon.map(&:headline).each_with_index do |s, i|
   if i > 0
     sleep 2
   end

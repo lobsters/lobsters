@@ -4,6 +4,83 @@ class Topic < ApplicationRecord
 
   validates :headline_id, uniqueness: true
 
+  attribute :current_vote, :integer
+  attribute :current_vote_reason, :string
+  attribute :is_hidden_by_cur_user, :boolean, default: false
+  attribute :is_saved_by_cur_user, :boolean, default: false
+
+  scope :base, ->(user) { joins(:headline).merge(Story.visible_to(user)).preload(:headline) }
+  # For a list in the order of an indexed topics column: CROSS JOIN makes SQLite walk that index
+  # and reach each headline story by primary key. Without it the planner sorts every topic.
+  scope :base_in_index_order, ->(user) {
+    joins("CROSS JOIN stories ON stories.id = topics.headline_id").merge(Story.visible_to(user)).preload(:headline)
+  }
+  scope :for_presentation, ->(user) {
+    preload(headline: [:story_text, *Story.for_presentation.includes_values, *Story.mod_preload?(user).preload_values])
+  }
+  scope :hydrate, ->(user) {
+    next all unless user
+
+    vote = Vote.where("votes.story_id = topics.headline_id").where(user:, comment_id: nil)
+    select(
+      arel_table[Arel.star],
+      vote.select(:vote).arel.as("current_vote"),
+      vote.select(:reason).arel.as("current_vote_reason"),
+      HiddenStory.by(user).where("hidden_stories.story_id = topics.headline_id").arel.exists.as("is_hidden_by_cur_user"),
+      SavedStory.by(user).where("saved_stories.story_id = topics.headline_id").arel.exists.as("is_saved_by_cur_user")
+    )
+  }
+  scope :front_page, -> { hottest.limit(Story::PER_PAGE) }
+  scope :hottest, ->(user = nil, exclude_tags = nil) {
+    base_in_index_order(user)
+      .merge(Story.not_hidden_by(user).filter_tags(exclude_tags || []).positive_ranked)
+      .order(:hotness)
+  }
+  scope :active, ->(user, exclude_tags = []) {
+    base_in_index_order(user)
+      .merge(Story.not_hidden_by(user).filter_tags(exclude_tags))
+      .order(last_comment_at: :desc)
+  }
+  scope :tagged, ->(user, tags) {
+    base(user).merge(
+      Story.positive_ranked
+        .where(Tagging.where("story_id = stories.id").where(tag_id: tags).arel.exists)
+        .order(created_at: :desc)
+    )
+  }
+  scope :categories, ->(user, categories) {
+    base(user).merge(
+      Story.positive_ranked
+        .where(
+          Tagging.joins(:tag)
+            .where("story_id = stories.id")
+            .where(tag: {category_id: categories})
+            .arel.exists
+        )
+        .order(created_at: :desc)
+    )
+  }
+  scope :top, ->(user, length, exclude_tags = nil) {
+    raise ArgumentError, "Invalid interval" unless IntervalHelper::TIME_INTERVALS.value?(length[:intv].capitalize)
+
+    base(user).merge(
+      Story.where("stories.created_at >= datetime('now', ?)", "-#{length[:dur]} #{length[:intv].upcase}")
+        .filter_tags(exclude_tags || [])
+        .order(score: :desc)
+    )
+  }
+  scope :hidden, ->(user, exclude_tags = nil) {
+    base(user).merge(Story.hidden_by(user).filter_tags(exclude_tags || [])).order(:hotness)
+  }
+  scope :saved, ->(user, exclude_tags = []) {
+    base(user).merge(Story.saved_by(user).filter_tags(exclude_tags)).order(:hotness)
+  }
+  scope :to_mastodon, -> {
+    hottest(nil, Tag.where(tag: "meta").ids)
+      .merge(Story.where(mastodon_id: nil, score: 2.., created_at: 2.days.ago..))
+      .limit(10)
+  }
+
   def self.hotness_for(score:, tags_hotness_mod:, link_from_author:, comment_points:, merged_score:, created_at:)
     # take each tag's hotness modifier into effect, and give a slight bump to
     # stories submitted by the author
@@ -45,6 +122,22 @@ class Topic < ApplicationRecord
 
   def multi?
     stories_count > 1
+  end
+
+  def headline
+    super&.tap { it.association(:topic).target ||= self }
+  end
+
+  def current_flagged?
+    current_vote == -1
+  end
+
+  def current_upvoted?
+    current_vote == 1
+  end
+
+  def as_json(options = {})
+    headline.as_json(options).merge(comment_count: comments_count)
   end
 
   def merge!(story)
@@ -136,6 +229,5 @@ class Topic < ApplicationRecord
     updated = Topic.connection.exec_query(update_query, "Topic Recalculate", [id]).first or return
     assign_attributes(updated)
     clear_attribute_changes(updated.keys)
-    headline.update_columns(hotness:, last_comment_at:)
   end
 end

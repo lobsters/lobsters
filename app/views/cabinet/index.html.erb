@@ -21,7 +21,7 @@ story_with_merges = story_without_merges.dup
 story_with_merges.user = story_without_merges.user
 story_with_merges.created_at = story_without_merges.created_at
 # as if 2 stories are merged into it
-story_with_merges.topic = Topic.new(stories_count: 3)
+topic_with_merges = Topic.new(headline: story_with_merges, stories_count: 3)
 
 # for _storydetail
 merged_stories = [
@@ -61,9 +61,9 @@ merged_stories = [
 <% end %>
 
 <% as_user nil do %>
-  <h1>story _listdetail in a list, as on homepage, with 2 stories merged in, visitor</h1>
+  <h1>topic _topic in a list, as on homepage, with 2 stories merged in, visitor</h1>
   <ol class="stories">
-  <%= render partial: 'stories/listdetail', locals: { story: story_with_merges } %>
+  <%= render partial: 'topics/topic', locals: { topic: topic_with_merges } %>
   </ol>
 <% end %>
 

@@ -141,7 +141,7 @@
 
   <% if @search.what == :stories %>
     <ol class="stories list">
-      <%= render partial: "stories/listdetail", collection: @results, as: :story %>
+      <%= render partial: "topics/topic", collection: @results, as: :topic %>
     </ol>
   <% elsif @search.what == :comments %>
     <ol class="comments comments1">

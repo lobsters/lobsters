@@ -34,7 +34,7 @@ class ModNotification < ApplicationRecord
   end
 
   def self.notice_story(story)
-    return unless story.flags > 1
+    return unless story.flags > 1 && story.headline?
     notice!(story, "flagged")
   end
 

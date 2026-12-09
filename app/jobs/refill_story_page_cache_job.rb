@@ -8,8 +8,8 @@ class RefillStoryPageCacheJob < ApplicationJob
     # delete the concurrency key that would prevent re-engueueing on fast re-deploys
     SolidQueue::Semaphore.where("key LIKE 'CachePageJob/%'").delete_all
 
-    Story.unmerged.not_deleted(nil).select(:id, :short_id, :title).find_in_batches(batch_size: 100, order: :desc) do |batch|
-      jobs = batch.map { |story| CachePageJob.new(Routes.title_path(story)).set(queue: :refill_story_pages) }
+    Topic.base(nil).find_in_batches(batch_size: 100, order: :desc) do |batch|
+      jobs = batch.map { |topic| CachePageJob.new(Routes.title_path(topic.headline)).set(queue: :refill_story_pages) }
       ActiveJob.perform_all_later(jobs)
     end
   end

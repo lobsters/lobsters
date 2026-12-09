@@ -1,0 +1,21 @@
+<%# locals: () -%>
+<%= render @above if @above %>
+
+<ol class="stories list <%= "show_hidden" if action_name == "hidden" %>">
+  <%= render partial: "topics/topic", collection: @topics, as: :topic %>
+</ol>
+
+<%= render @below if @below %>
+
+<nav class="morelink">
+  <% if @page && @page > 1 %>
+    <%= link_to raw("Page #{@page - 1}"), @root_path ? "/page/#{@page - 1}" : { controller: controller_name, action: action_name, page: @page - 1 }, rel: "prev" %>
+  <% end %>
+
+  <% if @show_more %>
+    <% if @page && @page > 1 %>
+      <%= divider_tag %>
+    <% end %>
+    <%= link_to raw("Page #{@page + 1}"), @root_path ? "/page/#{@page + 1}" : { controller: controller_name, action: action_name, page: @page + 1 }, rel: "next" %>
+  <% end %>
+</nav>

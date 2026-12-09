@@ -33,15 +33,13 @@ class ModNotification < ApplicationRecord
     end
   end
 
-  # These are called after a vote or a reindex; each is idempotent and checks the current database
-  # state, so callers don't need to know whether a threshold was crossed.
   def self.notice_story(story)
-    return unless Story.unmerged.where("flags > 1").exists?(story.id)
+    return unless story.flags > 1
     notice!(story, "flagged")
   end
 
   def self.notice_comment(comment)
-    return unless Comment.mod_flagged.exists?(comment.id)
+    return unless comment.flags >= 2
     notice!(comment, "flagged")
   end
 

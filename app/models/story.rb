@@ -429,17 +429,18 @@ class Story < ApplicationRecord
       .order(id: :desc)
   end
 
-  # doesn't include deleted/moderated/merged stories
   def similar_stories
     return Story.none if url.blank?
 
-    @_similar_stories ||= Story.find_similar_by_url(url).preload(topic: :headline).order(id: :desc)
-    @_similar_stories = @_similar_stories.where.not(id: id) if id?
-    @_similar_stories = @_similar_stories.outside_topic_of(self)
+    Story.find_similar_by_url(url)
+      .where.not(id: id)
+      .outside_topic_of(self)
+      .preload(:user, :tags, topic: :headline)
+      .load
   end
 
   def public_similar_stories(user)
-    @_public_similar_stories ||= Topic.base(user).merge(similar_stories.unscope(:preload)).for_presentation(user).map(&:headline)
+    similar_stories.select { it.headline? && it.can_be_seen_by_user?(user) }
   end
 
   def is_resubmit?

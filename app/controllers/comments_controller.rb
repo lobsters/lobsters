@@ -49,7 +49,7 @@ class CommentsController < ApplicationController
         content_type: "text/html", locals: {comment: @comment}
     end
 
-    if @comment.valid? && params[:preview].blank? && @comment.save
+    if params[:preview].blank? && @comment.save
       @comment.current_vote = {vote: 1}
       # not using .touch because the :touch on the parent_comment association will already touch the
       # updated_at columns up the reply chain to the story once
@@ -57,6 +57,7 @@ class CommentsController < ApplicationController
       NotifyCommentJob.perform_later(@comment)
       render_created_comment(@comment)
     else
+      @comment.valid? if params[:preview].present?
       @comment.score = 1
       @comment.current_vote = {vote: 1}
 

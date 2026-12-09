@@ -52,7 +52,7 @@ class Link < ApplicationRecord
   # ignores validation errors; some comments have bad links ('#', 'https://foo/', 'https://http://apple.com')
   def self.recreate_from_comment! c
     Link.transaction do
-      Link.where(from_comment_id: c.id).delete_all
+      Link.where(from_comment_id: c.id).delete_all unless c.previously_new_record?
       c.parsed_links.each(&:save)
     end
   end

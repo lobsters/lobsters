@@ -25,16 +25,56 @@ describe Topic do
     end
   end
 
-  it "#update_cached_columns does nothing for a topic that a merge deleted" do
-    headline = create(:story)
-    story = create(:story)
-    stale = Story.find(story.id)
-    stale_with_topic = Story.find(story.id).tap(&:topic)
-    headline.topic.merge!(story)
+  describe "#update_cached_columns" do
+    let(:user) { create(:user) }
+    let(:headline) { create(:story) }
+    let(:story) { create(:story) }
 
-    expect { stale.update!(title: "A stale story object") }.not_to raise_error
-    expect { stale_with_topic.update!(title: "Another stale story object") }.not_to raise_error
-    expect_topics_consistent
+    it "counts the stories and the active comments of the topic" do
+      merged = create(:story, :merged, merged_into: headline)
+      create(:comment, story: headline)
+      create(:comment, story: merged)
+      deleted = create(:comment, story: merged)
+      deleted.delete_for_user(deleted.user)
+
+      expect(headline.topic.reload).to have_attributes(stories_count: 2, comments_count: 2)
+      expect(story.topic.reload).to have_attributes(stories_count: 1, comments_count: 0)
+    end
+
+    it "takes last_comment_at from the newest comment on any story of the topic" do
+      merged = create(:story, :merged, merged_into: headline)
+      earlier = Time.zone.local(2026, 1, 2, 3, 4, 5)
+      later = earlier + 1.day
+      create(:comment, story: headline, created_at: earlier)
+      create(:comment, story: merged, created_at: later)
+
+      expect(headline.topic.reload.last_comment_at).to eq(later)
+
+      merged.topic.unmerge!(merged)
+
+      expect(headline.topic.reload.last_comment_at).to eq(earlier)
+      expect(merged.reload.topic.last_comment_at).to eq(later)
+    end
+
+    it "recalculates the hotness when a merged story gets a vote" do
+      popular = create(:story, score: 5)
+      merged = create(:story, :merged, merged_into: popular)
+      before = popular.topic.reload.hotness
+
+      Vote.on(story: merged, vote: 1, user: user)
+
+      expect(popular.topic.reload.hotness).to be < before
+    end
+
+    it "does nothing for a topic that a merge deleted" do
+      stale = Story.find(story.id)
+      stale_with_topic = Story.find(story.id).tap(&:topic)
+      headline.topic.merge!(story)
+
+      expect { stale.update!(title: "A stale story object") }.not_to raise_error
+      expect { stale_with_topic.update!(title: "Another stale story object") }.not_to raise_error
+      expect_topics_consistent
+    end
   end
 
   describe ".hotness_for" do
@@ -43,14 +83,14 @@ describe Topic do
       low = create(:topic, story_attributes: {created_at:})
       high = create(:topic, story_attributes: {create_votes: 5, created_at:})
 
-      expect(high.headline.calculated_hotness).to be < low.headline.calculated_hotness
+      expect(high.reload.hotness).to be < low.reload.hotness
     end
 
     it "ranks newer stories hotter" do
       old = create(:topic, story_attributes: {created_at: 2.days.ago})
       new = create(:topic)
 
-      expect(new.headline.calculated_hotness).to be < old.headline.calculated_hotness
+      expect(new.reload.hotness).to be < old.reload.hotness
     end
 
     it "counts the scores of merged stories" do
@@ -58,7 +98,38 @@ describe Topic do
       alone = create(:topic, story_attributes: {created_at:})
       merged = create(:topic, stories_count: 2, story_attributes: {created_at:})
 
-      expect(merged.headline.calculated_hotness).to be < alone.headline.calculated_hotness
+      expect(merged.reload.hotness).to be < alone.reload.hotness
+    end
+  end
+
+  describe "#hotness" do
+    let(:story) do
+      create(:story, url: "https://example.com", user_is_author: true)
+    end
+
+    before do
+      create(:comment, story: story, score: 1, flags: 5)
+      create(:comment, story: story, score: -9, flags: 10)
+      # stories stop accepting comments after a while, but this calculation is
+      # based on created_at, so set that to a known value after posting comments
+      story.update!(created_at: Time.zone.at(0))
+    end
+
+    context "with positive base" do
+      it "return correct score" do
+        expect(story.reload.topic.hotness.to_f).to eq(-0.7271213)
+      end
+    end
+
+    context "with negative base" do
+      before do
+        tag = create(:tag, hotness_mod: -10)
+        story.update!(tags: [tag])
+      end
+
+      it "return correct score" do
+        expect(story.reload.topic.hotness.to_f).to eq 9.44897
+      end
     end
   end
 

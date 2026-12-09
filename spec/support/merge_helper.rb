@@ -4,7 +4,13 @@ module MergeHelper
 
     expect(Story.where(topic_id: nil).pluck(:id)).to eq([])
     expect(headless.pluck(:id, :headline_id)).to eq([])
-    Topic.includes(:stories).find_each { expect(it.stories_count).to eq(it.stories.size) }
+    Topic.includes(:stories).find_each do |topic|
+      expect(topic).to have_attributes(
+        stories_count: topic.stories.size,
+        comments_count: Comment.active.where(story: topic.stories).count,
+        last_comment_at: Comment.where(story: topic.stories).maximum(:created_at)
+      )
+    end
   end
 end
 

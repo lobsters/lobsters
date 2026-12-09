@@ -584,20 +584,7 @@ class Story < ApplicationRecord
   def assign_initial_attributes
     self.short_id = ShortId.new(self.class).generate
     self.score ||= 1 # tests are allowed to fake out the score
-    self.hotness = calculated_hotness
     self.last_edited_at = Time.current
-  end
-
-  def calculated_hotness
-    Topic.hotness_for(
-      score:,
-      tags_hotness_mod: tags.sum(:hotness_mod),
-      link_from_author: user_is_author? && url.present?,
-      # ignoring submitter's comments
-      comment_points: topic_comments.where.not(user_id: user_id).sum("comments.score + 1"),
-      merged_score: (topic && !subhead?) ? topic.stories.excluding(self).sum(:score) : 0,
-      created_at: created_at || Time.current
-    )
   end
 
   def can_be_seen_by_user?(user)
@@ -710,11 +697,7 @@ class Story < ApplicationRecord
     super&.html_safe
   end
 
-  # TODO: race condition: if two votes arrive at the same time, the second one
-  # won't take the first's score change into effect for calculated_hotness
   def update_score_and_recalculate!(score_delta, flag_delta)
-    self.score += score_delta
-    self.flags += flag_delta
     update_query = <<~SQL
       UPDATE stories SET
         score = (
@@ -733,11 +716,14 @@ class Story < ApplicationRecord
           not exists ( -- user didn't comment
             select 1 from comments where votes.user_id = comments.user_id and comments.story_id = stories.id
           )
-        ),
-        hotness = ?
+        )
       WHERE id = ?
+      RETURNING stories.score, stories.flags
     SQL
-    Story.connection.exec_update(update_query, nil, [calculated_hotness, id])
+    updated = Story.connection.exec_query(update_query, "Story Recalculate", [id]).first
+    assign_attributes(updated)
+    clear_attribute_changes(updated.keys)
+    topic&.update_cached_columns
     ModNotification.notice_story(self)
   end
 
@@ -1153,11 +1139,8 @@ class Story < ApplicationRecord
   end
 
   def update_cached_columns
-    update_column :comments_count, topic_comments.active.count
-    headline.update_cached_columns if subhead?
-
-    update_column :hotness, calculated_hotness
-    topic&.update_cached_columns
+    update_columns comments_count: topic_comments.active.count, last_comment_at: comments.maximum(:created_at)
+    subhead? ? headline.update_cached_columns : topic&.update_cached_columns
   end
 
   def enqueue_sync_story_text

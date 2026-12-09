@@ -377,37 +377,6 @@ describe Story do
     end
   end
 
-  describe "#calculated_hotness" do
-    let(:story) do
-      create(:story, url: "https://example.com", user_is_author: true)
-    end
-
-    before do
-      create(:comment, story: story, score: 1, flags: 5)
-      create(:comment, story: story, score: -9, flags: 10)
-      # stories stop accepting comments after a while, but this calculation is
-      # based on created_at, so set that to a known value after posting comments
-      story.update!(created_at: Time.zone.at(0))
-    end
-
-    context "with positive base" do
-      it "return correct score" do
-        expect(story.calculated_hotness).to eq(-0.7271213)
-      end
-    end
-
-    context "with negative base" do
-      before do
-        tag = create(:tag, hotness_mod: -10)
-        story.update!(tags: [tag])
-      end
-
-      it "return correct score" do
-        expect(story.calculated_hotness).to eq 9.44897
-      end
-    end
-  end
-
   describe "update_score_and_recalculate" do
     let(:story) { create(:story) }
 
@@ -636,10 +605,8 @@ describe Story do
       it "is ordered by most-recent comment" do
         older_story = create(:story)
         newer_story = create(:story)
-        older_comment = create(:comment, story: newer_story)
-        newer_story.touch(:last_comment_at)
+        older_comment = create(:comment, story: newer_story, created_at: 1.minute.ago)
         newer_comment = create(:comment, story: older_story)
-        older_story.touch(:last_comment_at)
 
         expect(Story.active(user)).to eq([newer_comment.story, older_comment.story])
       end

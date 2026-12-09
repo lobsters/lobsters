@@ -130,15 +130,6 @@ describe "merged stories", type: :request do
       expect(response.body).not_to include("Stories with similar links")
     end
 
-    it "counts the merged story's comments in the target's count and in its own" do
-      create(:comment, story: story)
-      create_list(:comment, 2, story: merged_story)
-
-      get Routes.title_path(story)
-
-      expect(response.body).to include("3 comments", "2 comments", "2 merged")
-    end
-
     it "redirects a comment on a merged story to its anchor on the target's page" do
       comment = create(:comment, story: merged_story)
 
@@ -168,7 +159,8 @@ describe "merged stories", type: :request do
 
   describe "posting comments" do
     it "bumps on /active" do
-      newer = create(:story, title: "New hotness", last_comment_at: 1.minute.ago)
+      create(:comment, story: story, created_at: 2.minutes.ago)
+      create(:comment, story: create(:story, title: "New hotness"), created_at: 1.minute.ago)
       get "/active"
       expect(titles).to eq(["New hotness", story.title])
 
@@ -260,6 +252,14 @@ describe "merged stories", type: :request do
     expect(response.body).to include("merged into")
     expect(response.body).to include(story.title)
     expect(response.body).to include(story.url)
+  end
+
+  it "shows the topic's totals on the headline story's row" do
+    create(:comment, story: story)
+    create_list(:comment, 2, story: merged_story)
+
+    get "/newest"
+    expect(response.body).to include("3 comments", "2 comments")
   end
 
   describe "mod merging stories" do

@@ -99,6 +99,43 @@ class Topic < ApplicationRecord
   end
 
   def update_cached_columns
-    update_columns(stories_count: stories.count)
+    update_query = <<~SQL
+      UPDATE topics SET
+        stories_count = (SELECT count(*) FROM stories WHERE stories.topic_id = topics.id),
+        comments_count = (
+          SELECT count(*) FROM comments
+          WHERE comments.story_id IN (SELECT id FROM stories WHERE stories.topic_id = topics.id)
+            AND comments.is_deleted = false AND comments.is_moderated = false
+        ),
+        last_comment_at = (
+          SELECT max(comments.created_at) FROM comments
+          WHERE comments.story_id IN (SELECT id FROM stories WHERE stories.topic_id = topics.id)
+        ),
+        hotness = hotness_for(
+          headline.score,
+          (
+            SELECT coalesce(sum(tags.hotness_mod), 0.0) FROM taggings JOIN tags ON tags.id = taggings.tag_id
+            WHERE taggings.story_id = headline.id
+          ),
+          headline.user_is_author AND coalesce(headline.url, '') != '',
+          (
+            SELECT coalesce(sum(comments.score + 1), 0) FROM comments
+            WHERE comments.story_id IN (SELECT id FROM stories WHERE stories.topic_id = topics.id)
+              AND comments.user_id != headline.user_id
+          ),
+          (
+            SELECT coalesce(sum(stories.score), 0) FROM stories
+            WHERE stories.topic_id = topics.id AND stories.id != headline.id
+          ),
+          headline.created_at
+        )
+      FROM stories AS headline
+      WHERE topics.id = ? AND headline.id = topics.headline_id
+      RETURNING topics.stories_count, topics.comments_count, topics.last_comment_at, topics.hotness
+    SQL
+    updated = Topic.connection.exec_query(update_query, "Topic Recalculate", [id]).first or return
+    assign_attributes(updated)
+    clear_attribute_changes(updated.keys)
+    headline.update_columns(hotness:, last_comment_at:)
   end
 end

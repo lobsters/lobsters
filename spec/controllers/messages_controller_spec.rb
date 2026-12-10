@@ -40,4 +40,22 @@ describe MessagesController do
       expect(NotifyMessageJob).to have_been_enqueued.exactly(:once)
     end
   end
+
+  describe "DELETE destroy" do
+    it "deletes the message and its notification when both author and recipient delete it" do
+      message = create(:message, recipient: recipient, author: sender)
+      notification = recipient.notifications.create!(notifiable: message)
+
+      stub_login_as sender
+      delete :destroy, params: {id: message.short_id}
+      expect(response).to redirect_to("/messages/sent")
+      expect(Message.exists?(message.id)).to be(true)
+
+      stub_login_as recipient
+      delete :destroy, params: {id: message.short_id}
+      expect(response).to redirect_to("/messages")
+      expect(Message.exists?(message.id)).to be(false)
+      expect(Notification.exists?(notification.id)).to be(false)
+    end
+  end
 end

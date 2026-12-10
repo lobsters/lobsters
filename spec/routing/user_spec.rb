@@ -15,14 +15,14 @@ describe "user routing" do
     )
   end
 
-  it "home#stories" do
+  it "stories#stories" do
     assert_routing(
       "/~alice/stories",
-      controller: "home", action: "newest_by_user", user: "alice", format: nil
+      controller: "stories", action: "newest_by_user", user: "alice", format: nil
     )
     assert_routing(
       "/~alice/stories/page/2",
-      controller: "home", action: "newest_by_user", user: "alice", page: "2", format: nil
+      controller: "stories", action: "newest_by_user", user: "alice", page: "2", format: nil
     )
   end
 

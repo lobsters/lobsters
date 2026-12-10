@@ -36,17 +36,17 @@ Rails.application.routes.draw do
 
     get "/active" => "topics#active", :format => /html|json/
     get "/active/page/:page" => "topics#active", :format => /html|json/
-    get "/newest" => "home#newest", :format => /html|json|rss/
-    get "/newest/page/:page" => "home#newest", :format => /html|json|rss/
-    get "/recent" => "home#recent"
-    get "/recent/page/:page" => "home#recent"
+    get "/newest" => "stories#newest", :format => /html|json|rss/
+    get "/newest/page/:page" => "stories#newest", :format => /html|json|rss/
+    get "/recent" => "stories#recent"
+    get "/recent/page/:page" => "stories#recent"
     get "/hidden" => "topics#hidden"
     get "/hidden/page/:page" => "topics#hidden"
 
     get "/saved" => "topics#saved", :format => /html|json|rss/
     get "/saved/page/:page" => "topics#saved", :format => /html|json|rss/
-    get "/upvoted/stories" => "home#upvoted", :format => /html|json|rss/
-    get "/upvoted/stories/page/:page" => "home#upvoted", :format => /html|json|rss/
+    get "/upvoted/stories" => "stories#upvoted", :format => /html|json|rss/
+    get "/upvoted/stories/page/:page" => "stories#upvoted", :format => /html|json|rss/
     get "/upvoted/comments" => "comments#upvoted", :format => /html|rss/
     get "/upvoted/comments/page/:page" => "comments#upvoted", :format => /html|rss/
     get "/upvoted", to: redirect("/upvoted/stories")
@@ -91,14 +91,14 @@ Rails.application.routes.draw do
 
     get "/domain/:domain_name(.:format)", to: redirect("/domains/%{domain_name}"), format: /html|json|rss/
     get "/domain/:domain_name/page/:page", to: redirect("/domains/%{domain_name}/page/%{page}")
-    get "/domains/:domain_name(.:format)" => "home#for_domain", :as => "domain", :format => /html|json|rss/
-    get "/domains/:domain_name/page/:page" => "home#for_domain", :format => /html|json|rss/
+    get "/domains/:domain_name(.:format)" => "stories#for_domain", :as => "domain", :format => /html|json|rss/
+    get "/domains/:domain_name/page/:page" => "stories#for_domain", :format => /html|json|rss/
     get "/domains/:domain_name/origins" => "origins#for_domain", :as => "domain_origins"
     get "/domains/:domain_name/:author", to: redirect("/origins/%{domain_name}/%{author}")
     get "/domain/:domain_name/:author(.:format)", to: redirect("/domains/%{domain_name}/%{author}"), format: /html|json|rss/
     get "/domain/:domain_name/:author/page/:page", to: redirect("/domains/%{domain_name}/%{author}/page/%{page}")
 
-    get "/origins/:identifier(.:format)" => "home#for_origin", :as => "origin", :format => /html|json|rss/
+    get "/origins/:identifier(.:format)" => "stories#for_origin", :as => "origin", :format => /html|json|rss/
 
     get "/search" => "search#index"
     get "/search/:q" => "search#index"
@@ -167,7 +167,7 @@ Rails.application.routes.draw do
     get "/users" => "users#tree", :as => "users_tree"
     get "/~:username" => "users#show", :as => "user", :format => /html|json/
     get "/~:username/standing" => "users#standing", :as => "user_standing"
-    get "/~:user/stories(/page/:page)" => "home#newest_by_user", :as => "newest_by_user", :format => /html|json|rss/
+    get "/~:user/stories(/page/:page)" => "stories#newest_by_user", :as => "newest_by_user", :format => /html|json|rss/
     get "/~:user/threads" => "comments#user_threads", :as => "user_threads"
     get "/~:user/comments.rss" => "comments#user_comments", :as => "user_comments", :format => "rss"
 

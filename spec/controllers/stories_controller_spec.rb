@@ -1,6 +1,6 @@
 require "rails_helper"
 
-describe HomeController do
+describe StoriesController do
   let(:user) { create(:user) }
   let!(:story) { create(:story, user: user) }
   let(:mod) { create(:user, :moderator) }
@@ -26,7 +26,7 @@ describe HomeController do
         stub_login_as user
         get :upvoted
         expect(get: @controller.view_assigns["rss_link"][:href]).to route_to(
-          controller: "home",
+          controller: "stories",
           action: "upvoted",
           format: "rss",
           token: user.rss_token

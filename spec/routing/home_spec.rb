@@ -3,24 +3,24 @@ require "rails_helper"
 describe "home routing" do
   it "routes a domain" do
     assert_recognizes(
-      {controller: "home", action: "for_domain", domain_name: "example.com", format: nil},
+      {controller: "stories", action: "for_domain", domain_name: "example.com", format: nil},
       "/domains/example.com"
     )
   end
 
   it "routes a domain rss feed" do
     assert_recognizes(
-      {controller: "home", action: "for_domain", domain_name: "example.com", format: "rss"},
+      {controller: "stories", action: "for_domain", domain_name: "example.com", format: "rss"},
       "/domains/example.com.rss"
     )
   end
 
   it "doesn't exhibit the rails misdesign from #746 and #1114" do
     # routes supported formats
-    expect(get("/recent")).to route_to("home#recent", format: "html")
-    expect(get("/recent.html")).to route_to("home#recent", format: "html")
-    expect(get("/newest.rss")).to route_to("home#newest", format: "rss")
-    expect(get("/newest.json")).to route_to("home#newest", format: "json")
+    expect(get("/recent")).to route_to("stories#recent", format: "html")
+    expect(get("/recent.html")).to route_to("stories#recent", format: "html")
+    expect(get("/newest.rss")).to route_to("stories#newest", format: "rss")
+    expect(get("/newest.json")).to route_to("stories#newest", format: "json")
 
     # doesn't route unannounced formats
     expect(get("/recent.rss")).not_to be_routable

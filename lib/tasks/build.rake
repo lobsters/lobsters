@@ -15,9 +15,12 @@ task :build do
   }
   $stdout.sync = true
   failed = []
-  step = ->(name, *command) do
+  step = ->(name, *command, fatal: false) do
     puts "\n◾ Running #{name}..."
-    failed << name unless system(*command)
+    next if system(*command)
+    abort "\n◾ Interrupted: #{name}" if $?.signaled? || $?.exitstatus == 130
+    abort "\n◾ Failed: #{name}" if fatal
+    failed << name
   end
   background_step = ->(name, *command) do
     thread = Thread.new { Open3.capture2e(*command) }
@@ -29,8 +32,8 @@ task :build do
     end
   end
 
-  step.call("test schema load", ci_test_env, "bin/rails", "db:purge", "db:schema:load", "parallel:load_schema")
-  step.call("linter (Standard)", "bundle", "exec", "standardrb", "--fix-unsafely")
+  step.call("test schema load", ci_test_env, "bin/rails", "db:purge", "db:schema:load", "parallel:load_schema", fatal: true)
+  step.call("linter (Standard)", "bundle", "exec", "standardrb", "--fix-unsafely", fatal: true)
 
   background = [
     background_step.call("security check (Brakeman)", "bundle", "exec", "brakeman", "--quiet", "--no-summary", "--ensure-ignore-notes"),

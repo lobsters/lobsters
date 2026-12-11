@@ -1179,6 +1179,48 @@ class Story < ApplicationRecord
     }.join(", ")
   end
 
+  def fetched_attributes
+    return @fetched_attributes if @fetched_attributes
+
+    @fetched_attributes = FetchedData.new(url, "", "")
+
+    # security: do not connect to arbitrary user-submitted ports
+    return @fetched_attributes if @url_port
+
+    begin
+      # if we haven't had a test inject a response into us
+      if !@fetched_response
+        s = Sponge.new
+        s.timeout = 3
+        # User submitted URLs may have an incorrect https certificate, but we
+        # don't want to fail the retrieval for this. Security risk is minimal.
+        s.ssl_verify = false
+        headers = {
+          "User-agent" => "#{Rails.application.domain} for #{fetching_ip}",
+          "Referer" => Rails.application.domain
+        }
+
+        # if arxiv url, fetch spicy atom from their api
+        res = s.try_fetch(arxiv? ? arxiv_api_url : url, :get, nil, nil, headers, 3)
+        @fetched_response = res
+      end
+
+      return @fetched_attributes if @fetched_response.nil?
+      return fetched_attributes_arxiv if arxiv?
+
+      case @fetched_response["content-type"]
+      when /pdf/
+        fetched_attributes_pdf
+      else
+        fetched_attributes_html
+      end
+    rescue
+      @fetched_attributes
+    end
+  end
+
+  private
+
   def fetched_attributes_html
     return @fetched_attributes if @fetched_response.body.length >= 5.megabytes
 
@@ -1227,17 +1269,17 @@ class Story < ApplicationRecord
     rescue
     end
 
-    @fetched_attributes[:title] = title
+    @fetched_attributes = FetchedData.new(url, title, "")
 
     # strip off common GitHub site + repo owner
-    @fetched_attributes[:title].sub!(/GitHub - [a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}\//i, "")
+    title.sub!(/GitHub - [a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}\//i, "")
 
     # attempt to get the canonical url if it can be parsed,
     # if it is not the domain root path, and if it
     # responds to GET with a 200-level code
     begin
       cu = canonical_target(parsed)
-      @fetched_attributes[:url] = cu if valid_canonical_uri?(cu)
+      @fetched_attributes = FetchedData.new(cu, title, "") if valid_canonical_uri?(cu)
     rescue
     end
 
@@ -1245,7 +1287,7 @@ class Story < ApplicationRecord
   end
 
   def fetched_attributes_pdf
-    return @fetched_attributes = {} if @fetched_response.body.length >= 5.megabytes
+    return @fetched_attributes = nil if @fetched_response.body.length >= 5.megabytes
 
     # pdf-reader only accepts a stream or filename
     pdf_stream = StringIO.new(@fetched_response.body)
@@ -1253,51 +1295,37 @@ class Story < ApplicationRecord
 
     title = pdf.info[:Title]
 
-    @fetched_attributes[:title] = title
-    @fetched_attributes
+    @fetched_attributes = FetchedData.new(url, title, "")
   end
 
-  def fetched_attributes
-    return @fetched_attributes if @fetched_attributes
+  def fetched_attributes_arxiv
+    parsed = Nokogiri::XML(@fetched_response.body)
+    # sadly this might come with annoying LaTeX artifacts
+    formatted_desc = <<~DESCRIPTION
+      > #{parsed.at_css("entry summary").text.strip}
 
-    @fetched_attributes = {
-      url: url,
-      title: ""
-    }
+      [arXiv](https://#{normalized_url.sub("pdf", "abs")})
+    DESCRIPTION
 
-    # security: do not connect to arbitrary user-submitted ports
-    return @fetched_attributes if @url_port
-
-    begin
-      # if we haven't had a test inject a response into us
-      if !@fetched_response
-        s = Sponge.new
-        s.timeout = 3
-        # User submitted URLs may have an incorrect https certificate, but we
-        # don't want to fail the retrieval for this. Security risk is minimal.
-        s.ssl_verify = false
-        headers = {
-          "User-agent" => "#{Rails.application.domain} for #{fetching_ip}",
-          "Referer" => Rails.application.domain
-        }
-        res = s.try_fetch(url, :get, nil, nil, headers, 3)
-        @fetched_response = res
-      end
-
-      return @fetched_attributes if @fetched_response.nil?
-
-      case @fetched_response["content-type"]
-      when /pdf/
-        fetched_attributes_pdf
-      else
-        fetched_attributes_html
-      end
-    rescue
-      @fetched_attributes
-    end
+    @fetched_attributes = FetchedData.new(
+      url: "https://#{normalized_url}",
+      title: parsed.at_css("entry title").text.strip,
+      description: formatted_desc
+    )
   end
 
-  private
+  def arxiv?
+    url.match?(%r{^https?://arxiv.org/(?:html|abs|pdf)/\d{4}\.\w+$})
+  end
+
+  def arxiv_api_url
+    return unless arxiv?
+
+    arxiv_id = url.split("/").last
+    "https://export.arxiv.org/api/query?id_list=#{arxiv_id}"
+  end
+
+  FetchedData = Data.define(:url, :title, :description)
 
   def valid_canonical_uri?(url)
     ucu = URI.parse(url)

@@ -29,7 +29,7 @@ class Notification < ApplicationRecord
   end
 
   def should_display_message?
-    true
+    !notifiable.deleted_by_recipient?
   end
 
   def should_display_comment?

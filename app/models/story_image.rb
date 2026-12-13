@@ -113,6 +113,7 @@ class StoryImage
   def fetch_url(url)
     s = Sponge.new
     s.timeout = 10 # noninteractive
+    s.max_body_bytes = 8.megabytes
     headers = {
       "Referer" => Routes.story_short_id_url(@short_id)
     }

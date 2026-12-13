@@ -1180,8 +1180,6 @@ class Story < ApplicationRecord
   end
 
   def fetched_attributes_html
-    return @fetched_attributes if @fetched_response.body.length >= 5.megabytes
-
     converted = @fetched_response.body.dup.force_encoding("utf-8")
     parsed = Nokogiri::HTML(converted.to_s)
 
@@ -1245,8 +1243,6 @@ class Story < ApplicationRecord
   end
 
   def fetched_attributes_pdf
-    return @fetched_attributes = {} if @fetched_response.body.length >= 5.megabytes
-
     # pdf-reader only accepts a stream or filename
     pdf_stream = StringIO.new(@fetched_response.body)
     pdf = PDF::Reader.new(pdf_stream)

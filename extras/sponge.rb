@@ -11,6 +11,8 @@ class NoIPsError < StandardError; end
 
 class TooManyRedirects < StandardError; end
 
+class MaxBodyBytesReached < StandardError; end
+
 module Net
   class HTTP
     attr_accessor :address, :custom_conn_address, :skip_close
@@ -44,7 +46,7 @@ class Sponge
   MAX_TIME = 60
   MAX_DNS_TIME = 5
 
-  attr_accessor :debug, :last_res, :timeout, :ssl_verify
+  attr_accessor :debug, :last_res, :timeout, :ssl_verify, :max_body_bytes
 
   # primarily sourced from rfc6890
   BAD_NETS = [
@@ -103,6 +105,7 @@ class Sponge
     @cookies = {}
     @timeout = MAX_TIME
     @ssl_verify = OpenSSL::SSL::VERIFY_PEER
+    @max_body_bytes = 5.megabytes
   end
 
   def set_cookie(host, name, val)
@@ -238,7 +241,14 @@ class Sponge
       Timeout.timeout(timeout) do
         res = case method
         when :get
-          host.get(path, send_headers)
+          host.request(Net::HTTP::Get.new(path, send_headers)) do |r|
+            body = "".b
+            r.read_body do |chunk|
+              body << chunk
+              raise MaxBodyBytesReached if body.bytesize > max_body_bytes
+            end
+            r.body = body
+          end
         when :delete
           # The Net::HTTP#delete convenience method doesn't support sending a
           # body, which we need for certain API endpoints (for example, GitHub
@@ -256,6 +266,9 @@ class Sponge
       end
     rescue Timeout::Error
       dputs "timed out during #{method}"
+      return nil
+    rescue MaxBodyBytesReached
+      dputs "body larger than #{max_body_bytes} bytes"
       return nil
     end
 

@@ -159,4 +159,51 @@ describe "comments", type: :request do
       end
     end
   end
+
+  describe "json endpoint" do
+    let(:story_author) { create(:user) }
+    let(:story) { create(:story, user: story_author) }
+    let(:comment) { create(:comment, story: story, user: author, comment: "visible comment body") }
+
+    it "returns the comment JSON when the story is visible" do
+      get "/c/#{comment.short_id}.json"
+      expect(response.status).to eq(200)
+      expect(response.parsed_body["comment"]).to include("visible comment body")
+    end
+
+    it "hides the comment JSON from anonymous users when its story is removed" do
+      story.update!(is_deleted: true)
+
+      get "/c/#{comment.short_id}.json"
+      expect(response.status).to eq(400)
+      expect(response.body).not_to include("visible comment body")
+    end
+
+    it "allows the story author to view comment JSON on their removed story" do
+      story.update!(is_deleted: true)
+      sign_in story_author
+
+      get "/c/#{comment.short_id}.json"
+      expect(response.status).to eq(200)
+      expect(response.parsed_body["comment"]).to include("visible comment body")
+    end
+
+    it "allows a moderator to view comment JSON on a removed story" do
+      story.update!(is_deleted: true)
+      sign_in create(:user, :moderator)
+
+      get "/c/#{comment.short_id}.json"
+      expect(response.status).to eq(200)
+      expect(response.parsed_body["comment"]).to include("visible comment body")
+    end
+
+    it "hides the comment JSON from other logged-in users when its story is removed" do
+      story.update!(is_deleted: true)
+      sign_in user
+
+      get "/c/#{comment.short_id}.json"
+      expect(response.status).to eq(400)
+      expect(response.body).not_to include("visible comment body")
+    end
+  end
 end

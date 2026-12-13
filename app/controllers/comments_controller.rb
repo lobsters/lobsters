@@ -83,7 +83,7 @@ class CommentsController < ApplicationController
   end
 
   def show_short_id
-    if !(comment = find_comment)
+    if !(comment = find_comment) || !comment.story.can_be_seen_by_user?(@user)
       return render plain: "can't find comment", status: 400
     end
 

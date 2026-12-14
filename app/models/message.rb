@@ -79,6 +79,7 @@ class Message < ApplicationRecord
 
   def check_for_both_deleted
     if deleted_by_author? && deleted_by_recipient?
+      notification&.destroy!
       destroy!
     end
   end

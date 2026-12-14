@@ -27,4 +27,19 @@ describe Message do
       expect(message.errors[:hat]).to be_empty
     end
   end
+
+  describe "check_for_both_deleted" do
+    it "destroys the message and its notification when both author and recipient delete it" do
+      message = create(:message)
+      notification = message.recipient.notifications.create!(notifiable: message)
+
+      message.update!(deleted_by_author: true)
+      expect(Message.exists?(message.id)).to be(true)
+      expect(Notification.exists?(notification.id)).to be(true)
+
+      message.update!(deleted_by_recipient: true)
+      expect(Message.exists?(message.id)).to be(false)
+      expect(Notification.exists?(notification.id)).to be(false)
+    end
+  end
 end

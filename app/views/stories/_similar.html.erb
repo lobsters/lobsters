@@ -16,10 +16,10 @@
       <span class="comments_label">
         <%= divider_tag %>
         <a href="<%= Routes.title_path story %>">
-          <% if story.comments_count == 0 %>
+          <% if story.topic.comments_count == 0 %>
             no comments
           <% else %>
-            <%= story.comments_count %> <%= 'comment'.pluralize(story.comments_count) %>
+            <%= story.topic.comments_count %> <%= 'comment'.pluralize(story.topic.comments_count) %>
           <% end %>
         </a>
       </span>

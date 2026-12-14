@@ -275,7 +275,7 @@ class Story < ApplicationRecord
       is_deleted_previously_changed? ||
       is_moderated_previously_changed?
 
-    CommentRedirectCache.delete(topic_comments.pluck(:short_id))
+    topic&.bust_comment_redirect_cache(self)
   end
 
   def check_already_posted_recently?
@@ -791,13 +791,6 @@ class Story < ApplicationRecord
     (new_record? || headline?) ? self : topic.headline
   end
 
-  # unordered, use Comment.thread_sorted_comments for presenting threads
-  def topic_comments
-    return Comment.none unless topic
-
-    Comment.where(story_id: subhead? ? id : Story.where(topic_id:).select(:id))
-  end
-
   attr_accessor :topic_change_action
 
   def record_initial_upvote
@@ -1066,8 +1059,8 @@ class Story < ApplicationRecord
   end
 
   def update_cached_columns
-    update_columns comments_count: topic_comments.active.count, last_comment_at: comments.maximum(:created_at)
-    subhead? ? headline.update_cached_columns : topic&.update_cached_columns
+    update_columns comments_count: comments.active.count, last_comment_at: comments.maximum(:created_at)
+    topic&.update_cached_columns
   end
 
   def enqueue_sync_story_text

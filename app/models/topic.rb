@@ -108,8 +108,9 @@ class Topic < ApplicationRecord
     Topic.joins(:stories).where(stories: {short_id: short_id}).first
   end
 
-  def bust_comment_redirect_cache(*stories)
-    CommentRedirectCache.delete(Comment.where(story: stories).pluck(:short_id))
+  def bust_comment_redirect_cache(*changed)
+    changed = stories if changed.any? { it.id == headline_id }
+    CommentRedirectCache.delete(Comment.where(story: changed).pluck(:short_id))
   end
 
   def stories_headline_first

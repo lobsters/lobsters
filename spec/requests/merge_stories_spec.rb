@@ -130,6 +130,15 @@ describe "merged stories", type: :request do
       expect(response.body).not_to include("Stories with similar links")
     end
 
+    it "counts total and per-story counts" do
+      create(:comment, story: story)
+      create_list(:comment, 2, story: merged_story)
+
+      get Routes.title_path(story)
+
+      expect(response.body).to include("1 comment", "2 comments", "total: 3 comments", "2 merged")
+    end
+
     it "redirects a comment on a merged story to its anchor on the target's page" do
       comment = create(:comment, story: merged_story)
 
@@ -254,12 +263,14 @@ describe "merged stories", type: :request do
     expect(response.body).to include(story.url)
   end
 
-  it "shows the topic's totals on the headline story's row" do
+  it "counts comments by story on a story list" do
     create(:comment, story: story)
     create_list(:comment, 2, story: merged_story)
 
     get "/newest"
-    expect(response.body).to include("3 comments", "2 comments")
+
+    expect(response.body).to include("1 comment", "2 comments")
+    expect(response.body).not_to include("3 comments")
   end
 
   it "lists a merged story on its origin page" do

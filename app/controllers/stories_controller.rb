@@ -100,7 +100,7 @@ class StoriesController < ApplicationController
     @domain = Domain.find_by!(domain: params[:domain_name])
 
     @stories, @show_more = get_from_cache(domain: @domain.domain) do
-      paginate @domain.stories.base(@user).order(id: :desc)
+      paginate @domain.stories.base(@user).not_hidden_by(@user).order(id: :desc)
     end
 
     @title = @domain.domain
@@ -122,7 +122,7 @@ class StoriesController < ApplicationController
     @origin = Origin.find_by!(identifier: params[:identifier])
 
     @stories, @show_more = get_from_cache(identifier: @origin.identifier) do
-      paginate @origin.stories.base(@user).order(id: :desc)
+      paginate @origin.stories.base(@user).not_hidden_by(@user).order(id: :desc)
     end
 
     @title = @origin.identifier

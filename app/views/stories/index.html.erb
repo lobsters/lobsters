@@ -1,7 +1,7 @@
 <%# locals: () -%>
 <%= render @above if @above %>
 
-<ol class="stories list">
+<ol class="stories list <%= "show_hidden" if action_name == "upvoted" %>">
   <%
     last_read_index = if @last_read_timestamp
       @stories.index { @last_read_timestamp.after?(it.created_at) }

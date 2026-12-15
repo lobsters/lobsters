@@ -1,7 +1,7 @@
 <%# locals: () -%>
 <%= render @above if @above %>
 
-<ol class="stories list <%= "show_hidden" if action_name == "hidden" %>">
+<ol class="stories list <%= "show_hidden" if %w[hidden saved].include?(action_name) %>">
   <%= render partial: "topics/topic", collection: @topics, as: :topic %>
 </ol>
 

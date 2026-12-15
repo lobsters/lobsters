@@ -30,6 +30,7 @@ class Topic < ApplicationRecord
       SavedStory.by(user).where("saved_stories.story_id = topics.headline_id").arel.exists.as("is_saved_by_cur_user")
     )
   }
+  scope :not_hidden_by, ->(user) { merge(Story.not_hidden_by(user)) }
   scope :front_page, -> { hottest.limit(Story::PER_PAGE) }
   scope :hottest, ->(user = nil, exclude_tags = nil) {
     base_in_index_order(user)
@@ -42,14 +43,14 @@ class Topic < ApplicationRecord
       .order(last_comment_at: :desc)
   }
   scope :tagged, ->(user, tags) {
-    base(user).merge(
+    base(user).not_hidden_by(user).merge(
       Story.positive_ranked
         .where(Tagging.where("story_id = stories.id").where(tag_id: tags).arel.exists)
         .order(created_at: :desc)
     )
   }
   scope :categories, ->(user, categories) {
-    base(user).merge(
+    base(user).not_hidden_by(user).merge(
       Story.positive_ranked
         .where(
           Tagging.joins(:tag)
@@ -63,7 +64,7 @@ class Topic < ApplicationRecord
   scope :top, ->(user, length, exclude_tags = nil) {
     raise ArgumentError, "Invalid interval" unless IntervalHelper::TIME_INTERVALS.value?(length[:intv].capitalize)
 
-    base(user).merge(
+    base(user).not_hidden_by(user).merge(
       Story.where("stories.created_at >= datetime('now', ?)", "-#{length[:dur]} #{length[:intv].upcase}")
         .filter_tags(exclude_tags || [])
     )

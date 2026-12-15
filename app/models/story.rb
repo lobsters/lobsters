@@ -134,7 +134,7 @@ class Story < ApplicationRecord
     user.nil? ? none : joins(:savings).merge(SavedStory.by(user))
   }
   scope :newest, ->(user, exclude_tags = nil) {
-    base(user)
+    base(user).not_hidden_by(user)
       .filter_tags(exclude_tags || [])
       .order(id: :desc)
   }
@@ -143,6 +143,7 @@ class Story < ApplicationRecord
     where(user: submitter)
       .includes(:tags)
       .visible_to(user)
+      .not_hidden_by(user)
       .mod_preload?(user)
       .order(id: :desc)
   }

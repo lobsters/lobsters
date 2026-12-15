@@ -288,16 +288,9 @@ class StoriesController < ApplicationController
   def show
     # @story was already loaded by track_story_reads for logged-in users
     @story ||= Story.where(short_id: params[:id]).first!
-    if @story.subhead?
-      respond_to do |format|
-        format.html {
-          flash[:success] = "\"#{@story.title}\" has been merged into this story."
-          return redirect_to Routes.title_path @story.headline, anchor: @story.header_anchor
-        }
-        format.json {
-          return redirect_to(story_path(@story.headline, format: :json))
-        }
-      end
+    if @story.subhead? && !request.format.json?
+      flash[:success] = "\"#{@story.title}\" has been merged into this story."
+      return redirect_to Routes.title_path @story.headline, anchor: @story.header_anchor
     end
 
     if @story.is_gone?
@@ -342,7 +335,7 @@ class StoriesController < ApplicationController
         render action: "show"
       }
       format.json {
-        @comments = Comment.story_threads(@story.topic.stories_headline_first).for_presentation.preload_headline.includes(:parent_comment)
+        @comments = Comment.story_threads([@story]).for_presentation.preload_headline.includes(:parent_comment)
         render json: @story.as_json(with_comments: @comments)
       }
     end

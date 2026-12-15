@@ -147,22 +147,19 @@ describe "merged stories", type: :request do
       expect(response).to redirect_to(Routes.title_path(story, anchor: "c_#{comment.short_id}"))
     end
 
-    it "redirects a merged story's json to the target's json" do
-      get "/stories/#{merged_story.short_id}", headers: {"Content-Type" => "application/json", "Accept" => "application/json"}
-
-      expect(response).to redirect_to(action: :show, id: story.short_id, format: :json)
-    end
-
-    it "includes merged comments in json" do
+    it "answers json for each story with only its own comments" do
       on_target = create(:comment, story: story)
       on_merged = create(:comment, story: merged_story)
 
       get "/s/#{story.short_id}.json"
+      target_json = JSON.parse(response.body)
+      get "/s/#{merged_story.short_id}.json"
+      merged_json = JSON.parse(response.body)
 
-      json = JSON.parse(response.body)
-      expect(json["short_id"]).to eq(story.short_id)
-      expect(json["comment_count"]).to eq(2)
-      expect(json["comments"].pluck("short_id")).to match_array([on_target.short_id, on_merged.short_id])
+      expect(target_json).to include("short_id" => story.short_id, "url" => story.url, "comment_count" => 1)
+      expect(target_json["comments"].pluck("short_id")).to eq([on_target.short_id])
+      expect(merged_json).to include("short_id" => merged_story.short_id, "url" => merged_story.url, "comment_count" => 1)
+      expect(merged_json["comments"].pluck("short_id")).to eq([on_merged.short_id])
     end
   end
 

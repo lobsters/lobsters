@@ -16,6 +16,15 @@ class Vote < ApplicationRecord
     presence: true
   validate :validate_flagger_hasnt_replied
 
+  # ignore flags with comments; the + nudges SQLite off the comment_id index as all story votes have null comment_id
+  scope :counted, -> {
+    where("+votes.comment_id IS NULL").where(<<~SQL.squish)
+      votes.vote = 1 OR NOT EXISTS (
+        SELECT 1 FROM comments WHERE comments.user_id = votes.user_id AND comments.story_id = votes.story_id
+      )
+    SQL
+  }
+
   scope :comments_flags, ->(comments, user = nil) {
     q = where(comment: comments, vote: -1)
     user ? q.where(user: user) : q.all

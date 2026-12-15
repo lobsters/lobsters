@@ -627,23 +627,8 @@ class Story < ApplicationRecord
   def update_score_and_recalculate!
     update_query = <<~SQL
       UPDATE stories SET
-        score = (
-          select coalesce(sum(vote), 0) from votes where story_id = stories.id and comment_id is null and (
-            (vote = 1) or
-            (
-              vote = -1 and
-              not exists ( -- user didn't comment
-                select 1 from comments where votes.user_id = comments.user_id and comments.story_id = stories.id
-              )
-            )
-          )
-        ),
-        flags = (select count(*) from votes where story_id = stories.id and comment_id is null and
-          vote = -1 and
-          not exists ( -- user didn't comment
-            select 1 from comments where votes.user_id = comments.user_id and comments.story_id = stories.id
-          )
-        )
+        score = (#{Vote.counted.where("votes.story_id = stories.id").select("coalesce(sum(votes.vote), 0)").to_sql}),
+        flags = (#{Vote.counted.where("votes.story_id = stories.id AND votes.vote = -1").select("count(*)").to_sql})
       WHERE id = ?
       RETURNING stories.score, stories.flags
     SQL

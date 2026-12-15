@@ -17,12 +17,11 @@ describe "merged stories", type: :request do
   context "user votes on merged story" do
     before { sign_in user }
 
-    it "does nothing when upvoting merged story" do
+    it "upvotes the merged story" do
       post "/stories/#{merged_story.short_id}/upvote"
 
-      merged_story.reload
-      expect(merged_story.headline).to eq story
-      expect(merged_story.score).to eq(1)
+      expect(response).to be_successful
+      expect(merged_story.reload.score).to eq(2)
     end
 
     it "has no effect when hiding merged story" do

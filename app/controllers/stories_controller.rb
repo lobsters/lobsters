@@ -396,10 +396,6 @@ class StoriesController < ApplicationController
       return render plain: "can't find story", status: 400
     end
 
-    if @story.subhead?
-      return render plain: "story has been merged", status: 400
-    end
-
     Vote.on(story: @story, vote: 1, user: @user)
 
     render plain: "ok"

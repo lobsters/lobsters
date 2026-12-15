@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_214549) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_171450) do
   create_table "action_mailbox_inbound_emails", force: :cascade do |t|
     t.integer "status", default: 0, null: false
     t.string "message_id", null: false
@@ -383,7 +383,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_214549) do
   end
 
   create_table "read_ribbons", force: :cascade do |t|
-    t.boolean "is_following", default: true, null: false
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
     t.bigint "user_id", null: false

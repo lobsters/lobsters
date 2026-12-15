@@ -2,8 +2,6 @@ class ReadRibbon < ApplicationRecord
   belongs_to :user
   belongs_to :story
 
-  validates :is_following, inclusion: {in: [true, false]}
-
   def is_unread? comment
     return false if !user || new_record?
 
@@ -29,20 +27,6 @@ class ReadRibbon < ApplicationRecord
 
   def self.expire_old_ribbons!
     where("updated_at < ?", 1.year.ago).delete_all
-  end
-
-  def self.hide_replies_for(story_id, user_id)
-    if (ribbon = find_by(user_id: user_id, story_id: story_id))
-      ribbon.is_following = false
-      ribbon.save!
-    end
-  end
-
-  def self.unhide_replies_for(story_id, user_id)
-    if (ribbon = find_by(user_id: user_id, story_id: story_id))
-      ribbon.is_following = true
-      ribbon.save!
-    end
   end
 
   # save without callbacks, validation, or transaction

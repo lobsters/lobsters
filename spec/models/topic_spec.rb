@@ -386,12 +386,15 @@ describe Topic do
   end
 
   describe ".top" do
-    it "orders the topics of the interval by the score of the headline story" do
-      create(:story, created_at: 3.months.ago, score: 9)
-      low = create(:story, created_at: 2.days.ago, score: 2)
-      high = create(:story, created_at: 3.days.ago, score: 5)
+    it "orders the topics of the interval by their score, then newest" do
+      create(:story, created_at: 3.months.ago).topic.update_columns(score: 9)
+      low = create(:story, created_at: 2.days.ago, score: 7)
+      tied = create(:story, created_at: 4.days.ago)
+      high = create(:story, created_at: 3.days.ago)
+      low.topic.update_columns(score: 2)
+      [tied, high].each { it.topic.update_columns(score: 5) }
 
-      expect(Topic.top(nil, {dur: 7, intv: "day"})).to eq([high.topic, low.topic])
+      expect(Topic.top(nil, {dur: 7, intv: "day"})).to eq([high.topic, tied.topic, low.topic])
     end
 
     it "raises on an interval that is not known" do

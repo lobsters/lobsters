@@ -315,10 +315,10 @@ class Search
       if terms.any?
         query.order!(:rank)
       else
-        query.merge!(Story.order(score: :desc))
+        query.order!(score: :desc, headline_id: :desc)
       end
     when :score
-      query.merge!(Story.order(score: :desc))
+      query.order!(score: :desc, headline_id: :desc)
     end
 
     query.limit(per_page).offset((page - 1) * per_page).for_presentation(@searcher).to_a

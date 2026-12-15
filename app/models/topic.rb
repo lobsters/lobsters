@@ -66,8 +66,8 @@ class Topic < ApplicationRecord
     base(user).merge(
       Story.where("stories.created_at >= datetime('now', ?)", "-#{length[:dur]} #{length[:intv].upcase}")
         .filter_tags(exclude_tags || [])
-        .order(score: :desc)
     )
+      .order(score: :desc, headline_id: :desc)
   }
   scope :hidden, ->(user, exclude_tags = nil) {
     base(user).merge(Story.hidden_by(user).filter_tags(exclude_tags || [])).order(:hotness)

@@ -132,7 +132,7 @@ describe TopicsController do
     let(:recent_stories) do
       # Create descending by score so they are sorted in this order from controller
       num = Story::PER_PAGE + 5
-      Array.new(num) { |n| create :story, score: (num - n) }
+      Array.new(num) { |n| create(:story).tap { it.topic.update_columns(score: num - n) } }
     end
 
     describe "/top redirect" do

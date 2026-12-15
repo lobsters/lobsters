@@ -81,16 +81,13 @@ class Topic < ApplicationRecord
       .limit(10)
   }
 
-  def self.hotness_for(score:, tags_hotness_mod:, link_from_author:, comment_points:, merged_score:, created_at:)
+  def self.hotness_for(score:, tags_hotness_mod:, link_from_author:, comment_points:, created_at:)
     # take each tag's hotness modifier into effect, and give a slight bump to
     # stories submitted by the author
     base = tags_hotness_mod + (link_from_author ? 0.25 : 0.0)
 
     # give the topic's comment votes some weight
     cpoints = (base < 0) ? 0 : comment_points.to_f * 0.5
-
-    # mix in the scores of the merged stories
-    cpoints += merged_score.to_f
 
     # if a story has many comments but few votes, it's probably a bad story, so
     # cap the comment points at the number of upvotes
@@ -138,7 +135,7 @@ class Topic < ApplicationRecord
   end
 
   def as_json(options = {})
-    headline.as_json(options).merge(comment_count: comments_count)
+    headline.as_json(options).merge(score:, comment_count: comments_count)
   end
 
   def merge!(story)
@@ -195,6 +192,7 @@ class Topic < ApplicationRecord
   def update_cached_columns
     update_query = <<~SQL
       UPDATE topics SET
+        score = counted.score,
         stories_count = (SELECT count(*) FROM stories WHERE stories.topic_id = topics.id),
         comments_count = (
           SELECT count(*) FROM comments
@@ -206,7 +204,7 @@ class Topic < ApplicationRecord
           WHERE comments.story_id IN (SELECT id FROM stories WHERE stories.topic_id = topics.id)
         ),
         hotness = hotness_for(
-          headline.score,
+          counted.score,
           (
             SELECT coalesce(sum(tags.hotness_mod), 0.0) FROM taggings JOIN tags ON tags.id = taggings.tag_id
             WHERE taggings.story_id = headline.id
@@ -217,15 +215,16 @@ class Topic < ApplicationRecord
             WHERE comments.story_id IN (SELECT id FROM stories WHERE stories.topic_id = topics.id)
               AND comments.user_id != headline.user_id
           ),
-          (
-            SELECT coalesce(sum(stories.score), 0) FROM stories
-            WHERE stories.topic_id = topics.id AND stories.id != headline.id
-          ),
           headline.created_at
         )
-      FROM stories AS headline
+      FROM stories AS headline, (
+        SELECT coalesce(sum(point), 0) AS score FROM (#{
+          Vote.joins(:story).counted
+            .where(stories: {topic_id: id}).group("votes.user_id").select("max(votes.vote) AS point").to_sql
+        })
+      ) AS counted
       WHERE topics.id = ? AND headline.id = topics.headline_id
-      RETURNING topics.stories_count, topics.comments_count, topics.last_comment_at, topics.hotness
+      RETURNING topics.score, topics.stories_count, topics.comments_count, topics.last_comment_at, topics.hotness
     SQL
     updated = Topic.connection.exec_query(update_query, "Topic Recalculate", [id]).first or return
     assign_attributes(updated)

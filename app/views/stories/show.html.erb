@@ -6,7 +6,7 @@
 <% end %>
 
 <ol class="stories">
-  <%= render :partial => "stories/singledetail", :locals => { merged_stories: @merged_stories } %>
+  <%= render :partial => "stories/singledetail", :locals => { topic: @story.topic, merged_stories: @merged_stories } %>
 </ol>
 
 <div class="story_content">

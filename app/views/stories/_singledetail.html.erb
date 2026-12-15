@@ -1,4 +1,4 @@
-<%# locals: (merged_stories:) -%>
+<%# locals: (topic:, merged_stories:) -%>
 
 <%
 short_id = merged_stories.first.short_id
@@ -25,7 +25,7 @@ classes = [
 <li id="story_<%= short_id %>" data-shortid="<%= short_id %>" class="<%= classes.join(' ') %>">
 <div class="story_liner h-entry">
   <div class="voters">
-    <%= link_to (merged_stories.first.show_score_to_user?(@user) ? merged_stories.first.score : '~'),
+    <%= link_to (merged_stories.first.show_score_to_user?(@user) ? topic.score : '~'),
                 (@user ? '': login_path), :class => "upvoter" %>
   </div>
 

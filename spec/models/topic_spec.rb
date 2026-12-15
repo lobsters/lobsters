@@ -30,6 +30,34 @@ describe Topic do
     let(:headline) { create(:story) }
     let(:story) { create(:story) }
 
+    it "counts voters once per topic" do
+      merged = create(:story, :merged, merged_into: headline)
+      Vote.on(story: headline, vote: 1, user:)
+      Vote.on(story: merged, vote: 1, user:)
+
+      expect(headline.reload.topic.score).to eq(3)
+      expect([headline.score, merged.reload.score]).to eq([2, 2])
+    end
+
+    it "counts an upvote and not the flag of a voter who did both" do
+      merged = create(:story, :merged, merged_into: headline)
+      Vote.on(story: headline, vote: 1, user:)
+      Vote.on(story: merged, vote: -1, user:, reason: "O")
+
+      expect(headline.reload.topic.score).to eq(3)
+    end
+
+    it "also ignores flags from commenters" do
+      merged = create(:story, :merged, merged_into: headline)
+      commenter = create(:user)
+      create(:comment, story: merged, user: commenter)
+      Vote.on(story: merged, vote: -1, user:, reason: "O")
+      Vote.on(story: merged, vote: -1, user: commenter, reason: "O")
+
+      expect(merged.reload.score).to eq(0)
+      expect(headline.reload.topic.score).to eq(1)
+    end
+
     it "counts the stories and the active comments of the topic" do
       merged = create(:story, :merged, merged_into: headline)
       create(:comment, story: headline)
@@ -91,14 +119,6 @@ describe Topic do
       new = create(:topic)
 
       expect(new.reload.hotness).to be < old.reload.hotness
-    end
-
-    it "counts the scores of merged stories" do
-      created_at = 1.day.ago
-      alone = create(:topic, story_attributes: {created_at:})
-      merged = create(:topic, stories_count: 2, story_attributes: {created_at:})
-
-      expect(merged.reload.hotness).to be < alone.reload.hotness
     end
   end
 

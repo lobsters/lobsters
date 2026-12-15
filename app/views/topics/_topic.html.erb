@@ -19,7 +19,7 @@ class="story <%= topic.current_upvoted? ? "upvoted" : "" %>
 <%= story.is_deleted? ? "deleted" : "" %>">
 <div class="story_liner h-entry">
   <div class="voters">
-    <%= link_to (story.show_score_to_user?(@user) ? story.score : '~'),
+    <%= link_to (story.show_score_to_user?(@user) ? topic.score : '~'),
                 (@user ? '': login_path), :class => "upvoter" %>
   </div>
   <div class="details">

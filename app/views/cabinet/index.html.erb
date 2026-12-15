@@ -72,20 +72,20 @@ merged_stories = [
 <% as_user nil do %>
   <h1>story _singledetail, as header for single story view, with 0 stories merged in, visitor</h1>
   <ol class="stories">
-  <%= render partial: 'stories/singledetail', locals: { merged_stories: [story_without_merges] } %>
+  <%= render partial: 'stories/singledetail', locals: { topic: story_without_merges.topic, merged_stories: [story_without_merges] } %>
   </ol>
 <% end %>
 
 <% as_user moderator do %>
   <h1>story _singledetail, as header for single story view, 2 stories merged in, moderator</h1>
   <ol class="stories">
-  <%= render partial: 'stories/singledetail', locals: { merged_stories: } %>
+  <%= render partial: 'stories/singledetail', locals: { topic: Topic.new(stories_count: 3), merged_stories: } %>
   </ol>
 <% end %>
 
 <% as_user nil do %>
   <h1>story _singledetail, as header for single story view, with 2 stories merged in, visitor</h1>
   <ol class="stories">
-  <%= render partial: 'stories/singledetail', locals: { merged_stories: } %>
+  <%= render partial: 'stories/singledetail', locals: { topic: Topic.new(stories_count: 3), merged_stories: } %>
   </ol>
 <% end %>

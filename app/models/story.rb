@@ -474,7 +474,6 @@ class Story < ApplicationRecord
       :title,
       :url,
       :score,
-      :score,
       :flags,
       {comment_count: :comments_count},
       {description: :markeddown_description},

@@ -20,13 +20,12 @@ ActiveSupport.on_load(:active_record) do
         fn.result = Comment.confidence_for(score:, flags:).to_f
       end
 
-      raw_connection.create_function("hotness_for", 6) do |fn, score, tags_hotness_mod, link_from_author, comment_points, merged_score, created_at|
+      raw_connection.create_function("hotness_for", 5) do |fn, score, tags_hotness_mod, link_from_author, comment_points, created_at|
         fn.result = Topic.hotness_for(
           score:,
           tags_hotness_mod:,
           link_from_author: link_from_author == 1,
           comment_points:,
-          merged_score:,
           created_at: created_at.in_time_zone("UTC")
         )
       end

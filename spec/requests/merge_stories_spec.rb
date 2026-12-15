@@ -77,6 +77,14 @@ describe "merged stories", type: :request do
       expect(response.body).to match(/tasty analogy.*bold claim/m)
     end
 
+    it "shows the topic's score" do
+      [story, merged_story].each { Vote.on(story: it, vote: 1, user: user) }
+
+      get Routes.title_path(story)
+
+      expect(page.css("ol.stories .voters .upvoter").map(&:text)).to eq(["3"])
+    end
+
     it "offers a comment form for each story" do
       get Routes.title_path(story)
 

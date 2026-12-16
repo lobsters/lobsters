@@ -235,6 +235,15 @@ class Topic < ApplicationRecord
         .map { model.new(user_id: it, story_id: story.id).slice(:user_id, :story_id, :token) }
       model.insert_all!(rows) if rows.any?
     end
+
+    newest = "(SELECT max(theirs.updated_at) FROM read_ribbons theirs " \
+      "WHERE theirs.user_id = read_ribbons.user_id AND theirs.story_id IN (#{stories.select(:id).to_sql}))"
+    ReadRibbon.where(story:).where("updated_at < #{newest}").update_all("updated_at = #{newest}")
+    rows = ReadRibbon.where(story_id: stories.select(:id))
+      .where.not(user_id: ReadRibbon.where(story:).select(:user_id))
+      .group(:user_id).maximum(:updated_at)
+      .map { |user_id, updated_at| {user_id:, story_id: story.id, updated_at:} }
+    ReadRibbon.insert_all!(rows) if rows.any?
   end
 
   def update_cached_columns

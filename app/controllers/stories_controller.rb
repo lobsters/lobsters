@@ -517,9 +517,11 @@ class StoriesController < ApplicationController
 
   def track_story_reads
     @story = Story.where(short_id: params[:id]).mod_single_preload?(@user).first!
-    @ribbon = ReadRibbon.where(user: @user, story: @story).first_or_initialize
+    ribbons = ReadRibbon.where(user: @user, story: Story.where(topic_id: @story.topic_id)).to_a
+    own = ribbons.find { it.story_id == @story.id } || ReadRibbon.new(user: @user, story: @story)
+    @ribbon = ribbons.max_by(&:updated_at) || own
     yield
-    @ribbon.bump
+    own.bump
   end
 
   def page

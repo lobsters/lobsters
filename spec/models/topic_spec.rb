@@ -40,6 +40,19 @@ describe Topic do
       expect(Topic.saved_by(saver)).to include(late.topic)
     end
 
+    it "gives the story the user's newest read ribbon of the topic it leaves" do
+      reader, rereader = create_list(:user, 2)
+      late = create(:story, :merged, merged_into: headline)
+      ReadRibbon.create!(user: reader, story: headline, updated_at: 1.hour.ago)
+      ReadRibbon.create!(user: rereader, story: headline, updated_at: 1.hour.ago)
+      own = ReadRibbon.create!(user: rereader, story: late, updated_at: 2.days.ago)
+
+      late.topic.unmerge!(late)
+
+      expect(ReadRibbon.where(user: reader, story: late).sole.updated_at).to be_within(1.second).of(1.hour.ago)
+      expect(ReadRibbon.where(user: rereader, story: late).sole).to have_attributes(id: own.id, updated_at: be_within(1.second).of(1.hour.ago))
+    end
+
     it "leaves the topic unhidden when the user hid only the story" do
       hider = create(:user)
       late = create(:story, :merged, merged_into: headline)

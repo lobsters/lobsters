@@ -45,6 +45,19 @@ RSpec.feature "Reading Stories", type: :feature do
       expect(page).to have_content(merged_reply.comment)
     end
 
+    it "counts unread comments from the user's newest read of any story of the topic" do
+      user = create(:user)
+      stub_login_as user
+      comment.update_column(:created_at, 2.hours.ago)
+      ReadRibbon.create!(user:, story: merged).update_column(:updated_at, 1.hour.ago)
+      create(:comment, story: merged)
+      visit Routes.title_path story
+
+      within("#comments-#{story.short_id}") { expect(page).to have_content("1 comment, 0 unread") }
+      within("#comments-#{merged.short_id}") { expect(page).to have_content("1 comment, 1 unread") }
+      expect(ReadRibbon.where(user:, story:)).to exist
+    end
+
     it "shows each merged story's count and comments" do
       user = create(:user)
       stub_login_as user

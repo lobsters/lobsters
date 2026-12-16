@@ -108,6 +108,21 @@ RSpec.describe Domain, type: :model do
     end
   end
 
+  describe "find_or_initialize_origin" do
+    it "saves a new Origin with the Story, not when the URL is assigned" do
+      create(:domain, domain: "medium.com",
+        selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
+        replacement: "medium.com/\\1")
+
+      story = build(:story, url: "https://medium.com/alice/post")
+
+      expect(story.origin.identifier).to eq("medium.com/alice")
+      expect(Origin.find_by(identifier: "medium.com/alice")).to be_nil
+      story.save!
+      expect(Origin.find_by(identifier: "medium.com/alice").stories_count).to eq(1)
+    end
+  end
+
   describe "merging Origins deduplicates" do
     let!(:domain) {
       create(:domain, domain: "medium.com",

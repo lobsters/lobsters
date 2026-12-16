@@ -91,29 +91,34 @@ class Domain < ApplicationRecord
     end
   end
 
-  def find_or_create_origin(url)
+  # github.com/foo -> github.com/foo
+  # github.com/foo/bar -> github.com/foo
+  def origin_identifier(url)
     return nil if selector.blank? || replacement.blank?
-    valid?
-    raise ArgumentError, "Domain not valid: #{errors.full_messages.join(", ")}" if errors.any?
-    raise ArgumentError, "Can't create Origin until Domain is persisted" if new_record?
 
-    # github.com/foo -> github.com/foo
-    # github.com/foo/bar -> github.com/foo
-    identifier = if url.match?(selector_regexp)
+    if url.match?(selector_regexp)
       url.sub(selector_regexp, replacement)
     else
       # if the URL isn't matched, the identifier is the bare domain (handles root + partial regexps)
       domain
     end.downcase
+  end
 
-    # Origin#identifier= picks the Domain that owns the host; this is the fallback for a host
-    # no Domain has yet. It has to run before the save, because belongs_to :domain is required.
-    origin = Origin.find_or_create_by(identifier: identifier) { |o| o.domain ||= self }
+  def find_or_initialize_origin(url)
+    identifier = origin_identifier(url)
+    return nil if identifier.nil?
+
+    Origin.find_or_initialize_by(identifier: identifier) { |o| o.domain ||= self }
+  end
+
+  def find_or_create_origin(url)
+    origin = find_or_initialize_origin(url)
+    return origin if origin.nil? || origin.persisted?
 
     # unpersisted means invalid: raced another request, or an unusable identifier like too long
-    origin.persisted? ? origin : Origin.find_by(identifier: identifier)
+    origin.save ? origin : Origin.find_by(identifier: origin.identifier)
   rescue ActiveRecord::RecordNotUnique
-    Origin.find_by(identifier: identifier)
+    Origin.find_by(identifier: origin.identifier)
   end
 
   def ban_by_user_for_reason!(banner, reason)

@@ -26,7 +26,7 @@ class Origin < ApplicationRecord
   end
 
   # the identifier picks the Domain, so unifying foo.github.io into github.com/foo moves the
-  # Origin to the Domain that owns it now. Domain#find_or_create_origin supplies the fallback
+  # Origin to the Domain that owns it now. Domain#find_or_initialize_origin supplies the fallback
   # for a host no Domain has yet.
   def identifier=(s)
     super

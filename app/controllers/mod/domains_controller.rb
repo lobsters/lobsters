@@ -32,17 +32,10 @@ class Mod::DomainsController < Mod::ModController
   private
 
   def domain_params
-    params.require(:domain).permit(:banned_reason, :selector, :replacement)
+    params.require(:domain).permit(:selector, :replacement)
   end
 
   def find_or_initialize_domain
     @domain = Domain.find_or_initialize_by(domain: params[:domain_name])
   end
-
-  def path_of_form(domain)
-    prms = {name: domain.domain}
-    domain.banned_at ? unban_domain_path(prms) : update_domain_path(prms)
-  end
-
-  helper_method :path_of_form
 end

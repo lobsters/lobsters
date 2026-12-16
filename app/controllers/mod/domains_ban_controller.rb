@@ -28,7 +28,7 @@ class Mod::DomainsBanController < Mod::ModController
   private
 
   def domain_params
-    params.require(:domain).permit(:banned_reason, :selector, :replacement)
+    params.require(:domain).permit(:banned_reason)
   end
 
   def find_or_initialize_domain

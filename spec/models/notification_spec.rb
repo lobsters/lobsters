@@ -3,11 +3,18 @@ require "rails_helper"
 describe Notification do
   describe "should_display?" do
     context "messages" do
-      it "should display all messages" do
+      it "should display non-deleted messages" do
         user = create(:user)
         message = create(:message)
         notification = create(:notification, user: user, notifiable: message)
         expect(notification.should_display?).to eq(true)
+      end
+
+      it "should not display messages deleted by the recipient" do
+        user = create(:user)
+        message = create(:message, deleted_by_recipient: true)
+        notification = create(:notification, user: user, notifiable: message)
+        expect(notification.should_display?).to eq(false)
       end
     end
 

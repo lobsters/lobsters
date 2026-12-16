@@ -160,7 +160,8 @@ class MessagesController < ApplicationController
 
   def find_message
     if (@message = Message.where(short_id: params[:message_id] || params[:id]).first)
-      if @message.author_user_id == @user.id || @message.recipient_user_id == @user.id
+      if (@message.author_user_id == @user.id && !@message.deleted_by_author?) ||
+          (@message.recipient_user_id == @user.id && !@message.deleted_by_recipient?)
         return true
       end
     end

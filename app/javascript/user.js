@@ -993,7 +993,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   on('click', '.comment_unread', (event) => {
-    const nodes = qSA('.comment_unread')
+    const nodes = qSA('.comment_unread:not(.comment_folder_button:checked ~ ol.comments .comment_unread)')
     const foundIndex = Array.from(nodes).indexOf(event.target)
     const targetIndex = (foundIndex + 1) % nodes.length;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

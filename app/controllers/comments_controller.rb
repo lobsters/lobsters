@@ -293,7 +293,7 @@ class CommentsController < ApplicationController
     end
 
     @comments = Comment.accessible_to_user(@user)
-      .not_on_story_hidden_by(@user)
+      .not_on_topic_hidden_by(@user)
       .filter_tags(filtered_tags.map(&:id))
       .order(id: :desc)
       .includes(:user, :hat, story: :user)

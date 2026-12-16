@@ -8,7 +8,11 @@ class SavedStory < ApplicationRecord
 
   include Token
 
-  def self.save_story_for_user(story_id, user_id)
-    SavedStory.where(user_id: user_id, story_id: story_id).first_or_initialize.save!
+  def self.save_story_for_user(story, user)
+    SavedStory.where(story:, user:).first_or_initialize.save!
+  end
+
+  def self.unsave_story_for_user(story, user)
+    story.topic.unsave_for(user)
   end
 end

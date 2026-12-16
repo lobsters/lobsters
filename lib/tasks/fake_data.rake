@@ -154,7 +154,7 @@ class FakeDataGenerator
       print "."
       user = users.sample
       story = stories.sample
-      SavedStory.save_story_for_user(story.id, user.id)
+      SavedStory.save_story_for_user(story, user)
     end
     puts
 

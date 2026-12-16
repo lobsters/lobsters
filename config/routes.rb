@@ -115,10 +115,10 @@ Rails.application.routes.draw do
       post "unvote"
       patch "destroy"
       patch "undelete"
-      post "hide", format: /html|json/
-      post "unhide", format: /html|json/
-      post "save", format: /html|json/
-      post "unsave", format: /html|json/
+      post "hide", to: "hidden_stories#create", format: /html|json/
+      post "unhide", to: "hidden_stories#destroy", format: /html|json/
+      post "save", to: "saved_stories#create", format: /html|json/
+      post "unsave", to: "saved_stories#destroy", format: /html|json/
       post "disown"
       resources :suggestions, only: [:new, :create]
     end

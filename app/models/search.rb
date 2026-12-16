@@ -119,7 +119,7 @@ class Search
 
   def perform_comment_search!
     query = Comment.accessible_to_user(searcher).for_presentation
-      .where.not(story_id: HiddenStory.by(searcher).select(:story_id))
+      .not_on_topic_hidden_by(searcher)
 
     terms = []
     n_commenters = 0

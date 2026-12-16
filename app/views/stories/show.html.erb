@@ -36,7 +36,7 @@
   <% end %>
 
   <% if @user %>
-    <div id="hide-alert" <%= "hidden" unless @story.is_hidden_by_cur_user %>>
+    <div id="hide-alert" <%= "hidden" unless @story.topic.is_hidden_by_cur_user %>>
       You have <a href="/about#story-hiding">hidden this</a>
       story<%= " by flagging it" if @story.current_flagged? %>.
       You won't be notified of replies or @mentions.
@@ -60,9 +60,10 @@
 <% if @user&.is_moderator? %>
   <p>
     Users hiding this story:
-    <% if @story.hidings.count == 0 %>(none)<% end %>
-    <% @story.hidings.each do |hiding| %>
-      <%= styled_user_link(hiding.user) %>
+    <% hiders = @story.topic.hiders.to_a %>
+    <% if hiders.empty? %>(none)<% end %>
+    <% hiders.each do |hider| %>
+      <%= styled_user_link(hider) %>
     <% end %>
   </p>
 

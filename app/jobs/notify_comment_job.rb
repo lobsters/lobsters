@@ -22,7 +22,7 @@ class NotifyCommentJob < ApplicationJob
     mentions = comment.comment.scan(/\B[@~]([\w-]+)/).flatten.uniq
     mentioned = User.active.where(username: mentions - [comment.user.username]).to_a
 
-    hiding_users = HiddenStory.where(story: comment.story).pluck(:user_id)
+    hiding_users = HiddenStory.where(story: comment.story.topic.stories).pluck(:user_id)
     to_notify = mentioned.select { |u| notify_once(u, comment) }
       .reject { |u| hiding_users.include?(u.id) }
 
@@ -64,7 +64,7 @@ class NotifyCommentJob < ApplicationJob
   end
 
   def deliver_reply_notifications(comment)
-    hiding_users = HiddenStory.where(story: comment.story).pluck(:user_id)
+    hiding_users = HiddenStory.where(story: comment.story.topic.stories).pluck(:user_id)
     to_notify = users_following_thread(comment).select { |u| notify_once(u, comment) }
       .reject { |u| hiding_users.include?(u.id) }
 

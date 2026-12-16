@@ -1,5 +1,5 @@
-<%# locals: (story:) -%>
+<%# locals: (story:, saved:) -%>
 
-<%= form_with :class => "saver", url: story.is_saved_by_cur_user ? story_unsave_path(story.short_id) : story_save_path(story.short_id) do |form| %>
-  <%= form.submit story.is_saved_by_cur_user ? "unsave" : "save", :class => "btn-link" %>
+<%= form_with :class => "saver", url: saved ? story_unsave_path(story.short_id) : story_save_path(story.short_id) do |form| %>
+  <%= form.submit saved ? "unsave" : "save", :class => "btn-link" %>
 <% end %>

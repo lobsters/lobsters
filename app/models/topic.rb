@@ -26,20 +26,28 @@ class Topic < ApplicationRecord
       arel_table[Arel.star],
       vote.select(:vote).arel.as("current_vote"),
       vote.select(:reason).arel.as("current_vote_reason"),
-      HiddenStory.by(user).where("hidden_stories.story_id = topics.headline_id").arel.exists.as("is_hidden_by_cur_user"),
-      SavedStory.by(user).where("saved_stories.story_id = topics.headline_id").arel.exists.as("is_saved_by_cur_user")
+      arel_table[:id].in(Topic.hidden_by(user).select(:id).arel).as("is_hidden_by_cur_user"),
+      arel_table[:id].in(Topic.saved_by(user).select(:id).arel).as("is_saved_by_cur_user")
     )
   }
-  scope :not_hidden_by, ->(user) { merge(Story.not_hidden_by(user)) }
+  scope :not_hidden_by, ->(user) {
+    user ? where.not(id: Topic.hidden_by(user).select(:id)) : all
+  }
+  scope :hidden_by, ->(user) {
+    user ? where(id: Story.where(id: HiddenStory.by(user).select(:story_id)).select(:topic_id)) : none
+  }
+  scope :saved_by, ->(user) {
+    user ? where(id: Story.where(id: SavedStory.by(user).select(:story_id)).select(:topic_id)) : none
+  }
   scope :front_page, -> { hottest.limit(Story::PER_PAGE) }
   scope :hottest, ->(user = nil, exclude_tags = nil) {
-    base_in_index_order(user)
-      .merge(Story.not_hidden_by(user).filter_tags(exclude_tags || []).positive_ranked)
+    base_in_index_order(user).not_hidden_by(user)
+      .merge(Story.filter_tags(exclude_tags || []).positive_ranked)
       .order(:hotness)
   }
   scope :active, ->(user, exclude_tags = []) {
-    base_in_index_order(user)
-      .merge(Story.not_hidden_by(user).filter_tags(exclude_tags))
+    base_in_index_order(user).not_hidden_by(user)
+      .merge(Story.filter_tags(exclude_tags))
       .order(last_comment_at: :desc)
   }
   scope :tagged, ->(user, tags) {
@@ -71,10 +79,10 @@ class Topic < ApplicationRecord
       .order(score: :desc, headline_id: :desc)
   }
   scope :hidden, ->(user, exclude_tags = nil) {
-    base(user).merge(Story.hidden_by(user).filter_tags(exclude_tags || [])).order(:hotness)
+    base(user).hidden_by(user).merge(Story.filter_tags(exclude_tags || [])).order(:hotness)
   }
   scope :saved, ->(user, exclude_tags = []) {
-    base(user).merge(Story.saved_by(user).filter_tags(exclude_tags)).order(:hotness)
+    base(user).saved_by(user).merge(Story.filter_tags(exclude_tags)).order(:hotness)
   }
   scope :to_mastodon, -> {
     hottest(nil, Tag.where(tag: "meta").ids)
@@ -121,6 +129,34 @@ class Topic < ApplicationRecord
 
   def multi?
     stories_count > 1
+  end
+
+  def hidden_by?(user)
+    HiddenStory.by(user).exists?(story: stories)
+  end
+
+  def hiders
+    User.where(id: HiddenStory.where(story: stories).select(:user_id))
+  end
+
+  def hider_count
+    @hider_count ||= hiders.count
+  end
+
+  def saved_by?(user)
+    SavedStory.by(user).exists?(story: stories)
+  end
+
+  def unhide_for(user)
+    flags = Vote.where(story: stories, user:, comment: nil, vote: -1)
+    unflagged = stories.where(id: flags.select(:story_id)).to_a
+    flags.delete_all
+    HiddenStory.where(story: stories, user:).delete_all
+    unflagged.each { it.update_score_and_recalculate! }
+  end
+
+  def unsave_for(user)
+    SavedStory.where(story: stories, user:).delete_all
   end
 
   def headline
@@ -172,6 +208,7 @@ class Topic < ApplicationRecord
       Topic.new(headline: story).take(story, "unmerged from another story")
       update_cached_columns
       bust_comment_redirect_cache(story)
+      copy_user_rows_to(story)
     end
   end
 
@@ -188,6 +225,16 @@ class Topic < ApplicationRecord
     left
   ensure
     story.topic_change_action = nil
+  end
+
+  def copy_user_rows_to(story)
+    [HiddenStory, SavedStory].each do |model|
+      rows = model.where(story_id: stories.select(:id))
+        .where.not(user_id: model.where(story_id: story.id).select(:user_id))
+        .distinct.pluck(:user_id)
+        .map { model.new(user_id: it, story_id: story.id).slice(:user_id, :story_id, :token) }
+      model.insert_all!(rows) if rows.any?
+    end
   end
 
   def update_cached_columns

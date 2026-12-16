@@ -659,7 +659,7 @@ describe Story do
       Vote.on(vote: 1, user:, story: voted)
       Vote.on(vote: -1, user:, story: flagged, reason: "O")
       HiddenStory.hide_story_for_user(hidden, user)
-      SavedStory.save_story_for_user(saved.id, user.id)
+      SavedStory.save_story_for_user(saved, user)
 
       stories = Story.where(id: [voted, flagged, hidden, saved]).order(:id).hydrate(user)
 

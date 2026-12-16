@@ -70,7 +70,7 @@ RSpec.feature "Reading Stories", type: :feature do
 
     before do
       stub_login_as user
-      SavedStory.save_story_for_user(user_edited_story.id, user.id)
+      SavedStory.save_story_for_user(user_edited_story, user)
     end
 
     scenario "when story is deleted" do

@@ -24,18 +24,50 @@ describe "merged stories", type: :request do
       expect(merged_story.reload.score).to eq(2)
     end
 
-    it "has no effect when hiding merged story" do
+    it "hides and unhides the whole topic" do
       post "/stories/#{merged_story.short_id}/hide"
 
-      merged_story.reload
-      expect(merged_story.hider_count).to eq(0)
+      expect(HiddenStory.where(user: user).pluck(:story_id)).to eq([merged_story.id])
+      expect(Topic.hidden_by(user)).to eq([story.topic])
+
+      post "/stories/#{story.short_id}/unhide"
+
+      expect(HiddenStory.where(user: user)).to be_empty
     end
 
-    it "has no effect when saving merged story" do
+    it "flagging hides the topic, unhiding removes the flag" do
+      post "/stories/#{merged_story.short_id}/flag", params: {reason: "S"}
+
+      expect(Topic.hidden_by(user)).to eq([story.topic])
+
+      post "/stories/#{story.short_id}/unhide"
+
+      expect(merged_story.reload).to have_attributes(flags: 0, score: 1)
+      expect(HiddenStory.where(user: user)).to be_empty
+    end
+
+    it "saves and unsaves the whole topic" do
       post "/stories/#{merged_story.short_id}/save"
 
-      merged_story.reload
-      expect(merged_story.savings.count).to eq(0)
+      expect(SavedStory.where(user: user).pluck(:story_id)).to eq([merged_story.id])
+      expect(Topic.saved_by(user)).to eq([story.topic])
+
+      post "/stories/#{story.short_id}/unsave"
+
+      expect(SavedStory.where(user: user)).to be_empty
+    end
+
+    it "offers unhide and unsave for a story hidden or saved before its merge" do
+      folded = create(:story)
+      HiddenStory.hide_story_for_user(folded, user)
+      SavedStory.save_story_for_user(folded, user)
+      story.topic.merge!(folded)
+
+      get Routes.title_path(story)
+
+      expect(page.at_css("li.story")[:class].split).to include("hidden", "saved")
+      expect(page.css("li.story form.hider").pluck(:action)).to eq([story, merged_story, folded].map { "/stories/#{it.short_id}/unhide" })
+      expect(page.css("li.story form.saver").pluck(:action)).to eq([story, merged_story, folded].map { "/stories/#{it.short_id}/unsave" })
     end
 
     it "removes the user's upvote when unvoting merged story" do
@@ -114,18 +146,20 @@ describe "merged stories", type: :request do
       expect(page.css(".comment.upvoted")).to be_present
     end
 
-    it "shows how many users hid each story" do
+    it "counts each user who hid any story of the topic once" do
       alice = create(:user)
       bob = create(:user)
+      folded = create(:story)
       HiddenStory.hide_story_for_user(story, alice)
       HiddenStory.hide_story_for_user(story, user)
-      HiddenStory.hide_story_for_user(merged_story, alice)
-      HiddenStory.hide_story_for_user(merged_story, bob)
+      HiddenStory.hide_story_for_user(folded, alice)
+      HiddenStory.hide_story_for_user(folded, bob)
+      story.topic.merge!(folded)
       sign_in user
 
       get Routes.title_path(story)
 
-      expect(page.text.squish).to include("hidden by you and 1 other user", "hidden by 2 users")
+      expect(page.text.squish.scan(/hidden by [^)]*/)).to eq(["hidden by you and 2 other users"])
     end
 
     it "leaves the stories out of each other's stories with similar links" do
@@ -233,16 +267,6 @@ describe "merged stories", type: :request do
     get "/search", params: {q: "take", what: "stories", order: "newest"}
     expect(response.body).to include("0 results")
     expect(response.body).not_to include("Hot take")
-
-    # saved/hidden merged stories vanish, which is definitely a bug
-    sign_in user
-    kept = create(:story, title: "Still here")
-    [kept, merged_story].each { SavedStory.save_story_for_user(it.id, user.id) }
-    get "/saved"
-    expect(titles).to eq(["Still here"])
-    [kept, merged_story].each { HiddenStory.hide_story_for_user(it, user) }
-    get "/hidden"
-    expect(titles).to eq(["Still here"])
   end
 
   it "lists a submitter's own merged stories, but not others' stories merged into theirs" do

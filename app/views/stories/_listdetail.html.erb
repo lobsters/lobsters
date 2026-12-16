@@ -103,9 +103,9 @@ class="story <%= story.current_upvoted? ? "upvoted" : "" %>
             </span>
           <% end %>
           <%= divider_tag %>
-          <%= render partial: "stories/hide", locals: { story: story } %>
+          <%= render partial: "stories/hide", locals: { story: story, hidden: story.is_hidden_by_cur_user } %>
           <%= divider_tag %>
-          <%= render partial: "stories/save", locals: { story: story } %>
+          <%= render partial: "stories/save", locals: { story: story, saved: story.is_saved_by_cur_user } %>
         <% end %>
         <% if story.url.present? && (!story.is_gone? || @user.try(:is_moderator?))  %>
           <%= divider_tag %>

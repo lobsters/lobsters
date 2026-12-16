@@ -91,12 +91,8 @@ class Comment < ApplicationRecord
       )
     )
   }
-  scope :not_on_story_hidden_by, ->(user) {
-    user ? where.not(
-      HiddenStory.select("TRUE")
-      .where(Arel.sql("hidden_stories.story_id = stories.id"))
-      .by(user).arel.exists
-    ) : where("true")
+  scope :not_on_topic_hidden_by, ->(user) {
+    user ? where.not(story_id: Story.where(topic_id: Topic.hidden_by(user).select(:id)).select(:id)) : all
   }
   scope :search, ->(query) {
     joins("join comments_fts idx on comments.id = idx.rowid")

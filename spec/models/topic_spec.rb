@@ -25,6 +25,32 @@ describe Topic do
     end
   end
 
+  describe "of an unmerged story" do
+    let(:headline) { create(:story) }
+
+    it "gives the story the hides and saves of the topic it leaves" do
+      hider, saver = create_list(:user, 2)
+      late = create(:story, :merged, merged_into: headline)
+      HiddenStory.create!(user: hider, story: headline)
+      SavedStory.create!(user: saver, story: headline)
+
+      late.topic.unmerge!(late)
+
+      expect(Topic.not_hidden_by(hider)).not_to include(late.reload.topic)
+      expect(Topic.saved_by(saver)).to include(late.topic)
+    end
+
+    it "leaves the topic unhidden when the user hid only the story" do
+      hider = create(:user)
+      late = create(:story, :merged, merged_into: headline)
+      HiddenStory.hide_story_for_user(late, hider)
+
+      late.topic.unmerge!(late)
+
+      expect(Topic.hidden_by(hider)).to eq([late.reload.topic])
+    end
+  end
+
   describe "#update_cached_columns" do
     let(:user) { create(:user) }
     let(:headline) { create(:story) }
@@ -331,6 +357,15 @@ describe Topic do
 
       expect(Topic.hottest(user, [tag.id])).to eq([hot.topic])
     end
+
+    it "leaves out a topic when the user hid any of its stories" do
+      story = create(:story)
+      HiddenStory.hide_story_for_user(story, user)
+      hot.topic.merge!(story)
+
+      expect(Topic.hottest(user)).to eq([cold.topic])
+      expect(Topic.hottest(create(:user))).to eq([hot.topic, cold.topic])
+    end
   end
 
   describe ".active" do
@@ -406,17 +441,19 @@ describe Topic do
     let(:user) { create(:user) }
     let(:cold) { create(:story, created_at: 3.days.ago) }
     let(:hot) { create(:story) }
-    let(:merged) { create(:story).tap { create(:story).topic.merge!(it) } }
+    let(:merged) { create(:story, :merged, merged_into: hot) }
 
-    it "lists the topics whose headline story the user hid, by hotness" do
-      [cold, hot, merged].each { HiddenStory.hide_story_for_user(it, user) }
+    it "lists the topics with a story the user hid, by hotness" do
+      create(:story)
+      [cold, merged].each { HiddenStory.hide_story_for_user(it, user) }
 
       expect(Topic.hidden(user)).to eq([hot.topic, cold.topic])
       expect(Topic.hidden(nil)).to be_empty
     end
 
-    it "lists the topics whose headline story the user saved, by hotness" do
-      [cold, hot, merged].each { SavedStory.save_story_for_user(it.id, user.id) }
+    it "lists the topics with a story the user saved, by hotness" do
+      create(:story)
+      [cold, merged].each { SavedStory.save_story_for_user(it, user) }
 
       expect(Topic.saved(user)).to eq([hot.topic, cold.topic])
       expect(Topic.saved(nil)).to be_empty
@@ -427,7 +464,7 @@ describe Topic do
       tagged = create(:story, tags: [tag])
       [hot, tagged].each do
         HiddenStory.hide_story_for_user(it, user)
-        SavedStory.save_story_for_user(it.id, user.id)
+        SavedStory.save_story_for_user(it, user)
       end
 
       expect(Topic.hidden(user, [tag.id])).to eq([hot.topic])
@@ -454,7 +491,7 @@ describe Topic do
       voted, hidden, saved = create_list(:story, 3)
       Vote.on(vote: 1, user:, story: voted)
       HiddenStory.hide_story_for_user(hidden, user)
-      SavedStory.save_story_for_user(saved.id, user.id)
+      SavedStory.save_story_for_user(saved, user)
 
       topics = Topic.order(:id).hydrate(user)
 
@@ -462,6 +499,21 @@ describe Topic do
       expect(topics.map(&:current_upvoted?)).to eq([true, false, false])
       expect(topics.map(&:is_hidden_by_cur_user)).to eq([false, true, false])
       expect(topics.map(&:is_saved_by_cur_user)).to eq([false, false, true])
+    end
+
+    it "hides and saves a topic and each of its stories when the user hid or saved a story before its merge" do
+      user = create(:user)
+      headline, hidden, saved = create_list(:story, 3)
+      HiddenStory.hide_story_for_user(hidden, user)
+      SavedStory.save_story_for_user(saved, user)
+      [hidden, saved].each { headline.topic.merge!(it) }
+
+      topic = Topic.hydrate(user).sole
+      stories = Story.hydrate(user)
+
+      expect(topic).to have_attributes(headline:, is_hidden_by_cur_user: true, is_saved_by_cur_user: true)
+      expect(stories.map(&:is_hidden_by_cur_user)).to eq([true, true, true])
+      expect(stories.map(&:is_saved_by_cur_user)).to eq([true, true, true])
     end
   end
 end

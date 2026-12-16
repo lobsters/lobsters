@@ -46,10 +46,10 @@ class Story < ApplicationRecord
     length: {maximum: 6}
 
   scope :base, ->(user) {
-    includes(:hidings, :story_text, :user).preload(:topic).visible_to(user).mod_preload?(user)
+    includes(:story_text, :user).preload(:topic).visible_to(user).mod_preload?(user)
   }
   scope :for_presentation, -> {
-    includes(:domain, :origin, :hidings, :user, :tags, taggings: :tag).preload(:topic)
+    includes(:domain, :origin, :user, :tags, taggings: :tag).preload(:topic)
   }
   scope :mod_preload?, ->(user) {
     user.try(:is_moderator?) ? preload(:suggested_taggings, :suggested_titles) : all
@@ -62,12 +62,12 @@ class Story < ApplicationRecord
       arel_table[Arel.star],
       vote.select(:vote).arel.as("current_vote"),
       vote.select(:reason).arel.as("current_vote_reason"),
-      HiddenStory.by(user).where("hidden_stories.story_id = stories.id").arel.exists.as("is_hidden_by_cur_user"),
-      SavedStory.by(user).where("saved_stories.story_id = stories.id").arel.exists.as("is_saved_by_cur_user")
+      arel_table[:topic_id].in(Topic.hidden_by(user).select(:id).arel).as("is_hidden_by_cur_user"),
+      arel_table[:topic_id].in(Topic.saved_by(user).select(:id).arel).as("is_saved_by_cur_user")
     )
   }
   scope :mod_single_preload?, ->(user) {
-    user.try(:is_moderator?) ? preload(:suggested_taggings, :suggested_titles, hidings: :user, votes: :user) : all
+    user.try(:is_moderator?) ? preload(:suggested_taggings, :suggested_titles, votes: :user) : all
   }
   scope :deleted, -> { where(is_deleted: true) }
   scope :not_deleted, ->(user) {
@@ -118,20 +118,8 @@ class Story < ApplicationRecord
       )
     )
   }
-  scope :hidden_by, ->(user) {
-    user.nil? ? none : joins(:hidings).merge(HiddenStory.by(user))
-  }
   scope :not_hidden_by, ->(user) {
-    user.nil? ? all : where.not(
-      HiddenStory.select("TRUE")
-        .where(Arel.sql("hidden_stories.story_id = stories.id"))
-        .by(user)
-        .arel
-        .exists
-    )
-  }
-  scope :saved_by, ->(user) {
-    user.nil? ? none : joins(:savings).merge(SavedStory.by(user))
+    user ? where.not(topic_id: Topic.hidden_by(user).select(:id)) : all
   }
   scope :newest, ->(user, exclude_tags = nil) {
     base(user).not_hidden_by(user)
@@ -647,11 +635,6 @@ class Story < ApplicationRecord
     "header_#{token}"
   end
 
-  # calling .count on a preloaded association still triggers a count query
-  def hider_count
-    @hider_count ||= hidings.to_a.size
-  end
-
   def disownable_by_user?(user)
     !new_record? && user&.id == user_id && created_at < DELETEABLE_DAYS.days.ago
   end
@@ -684,16 +667,8 @@ class Story < ApplicationRecord
     is_deleted? || (user.is_banned? && score < 0 && is_moderated == false)
   end
 
-  def is_hidden_by_user?(user)
-    HiddenStory.exists?(user_id: user.id, story_id: id)
-  end
-
   def is_recent?
     created_at >= RECENT_DAYS.days.ago
-  end
-
-  def is_saved_by_user?(user)
-    SavedStory.exists?(user_id: user.id, story_id: id)
   end
 
   def is_unavailable

@@ -13,7 +13,7 @@ class StoriesController < ApplicationController
     @page = page
   end
   before_action :require_logged_in_user_or_400,
-    only: [:check_url_dupe, :upvote, :flag, :unvote, :hide, :unhide, :preview, :save, :unsave]
+    only: [:check_url_dupe, :upvote, :flag, :unvote, :preview]
   before_action :require_logged_in_user,
     only: [:destroy, :create, :edit, :fetch_url_attributes, :new, :undelete, :update, :upvoted]
   before_action :verify_user_can_submit_stories, only: [:new, :create]
@@ -420,132 +420,6 @@ class StoriesController < ApplicationController
     render plain: "ok"
   end
 
-  def hide
-    error =
-      if !(story = find_story)
-        "Can't find story"
-      elsif story.subhead?
-        "Story has been merged"
-      end
-
-    if error
-      respond_to do |format|
-        format.html {
-          flash[:error] = error
-          redirect_to "/"
-        }
-        format.json {
-          render json: {message: error}, status: 400
-        }
-      end
-      return
-    end
-
-    HiddenStory.hide_story_for_user(story, @user)
-
-    respond_to do |format|
-      format.html {
-        flash[:success] = "Story hidden."
-        redirect_back_or_to Routes.title_path(story)
-      }
-      format.json {
-        render json: {hidden: true, nextAction: story_unhide_path(story.short_id)}, status: :ok
-      }
-    end
-  end
-
-  def unhide
-    if !(story = find_story)
-      error = "Can't find story"
-
-      respond_to do |format|
-        format.html {
-          flash[:error] = error
-          redirect_to "/"
-        }
-        format.json {
-          render json: {message: error}, status: 400
-        }
-      end
-      return
-    end
-
-    HiddenStory.unhide_story_for_user(story, @user)
-
-    respond_to do |format|
-      format.html {
-        flash[:success] = "Story unhidden."
-        redirect_back_or_to Routes.title_path(story)
-      }
-      format.json {
-        render json: {hidden: false, nextAction: story_hide_path(story.short_id)}, status: :ok
-      }
-    end
-  end
-
-  def save
-    error =
-      if !(story = find_story)
-        "Can't find story"
-      elsif story.subhead?
-        "Story has been merged"
-      end
-
-    if error
-      respond_to do |format|
-        format.html {
-          flash[:error] = error
-          redirect_to "/"
-        }
-        format.json {
-          render json: {message: error}, status: 400
-        }
-      end
-      return
-    end
-
-    SavedStory.save_story_for_user(story.id, @user.id)
-
-    respond_to do |format|
-      format.html {
-        flash[:success] = "Story saved."
-        redirect_back_or_to Routes.title_path(story)
-      }
-      format.json {
-        render json: {saved: true, nextAction: story_unsave_path(story.short_id)}, status: :ok
-      }
-    end
-  end
-
-  def unsave
-    if !(story = find_story)
-      error = "Can't find story."
-
-      respond_to do |format|
-        format.html {
-          flash[:error] = error
-          redirect_to "/"
-        }
-        format.json {
-          render json: {message: error}, status: 400
-        }
-      end
-      return
-    end
-
-    SavedStory.where(user_id: @user.id, story_id: story.id).delete_all
-
-    respond_to do |format|
-      format.html {
-        flash[:success] = "Story unsaved."
-        redirect_back_or_to Routes.title_path(story)
-      }
-      format.json {
-        render json: {saved: false, nextAction: story_save_path(story.short_id)}, status: :ok
-      }
-    end
-  end
-
   def check_url_dupe
     raise ActionController::ParameterMissing.new("No URL") if params.dig(:story, :url).blank?
     @story = Story.new(user: @user)
@@ -626,8 +500,8 @@ class StoriesController < ApplicationController
       @story.current_vote = vote&.vote
       @story.current_vote_reason = vote&.reason
 
-      @story.is_hidden_by_cur_user = @story.is_hidden_by_user?(@user)
-      @story.is_saved_by_cur_user = @story.is_saved_by_user?(@user)
+      @story.topic.is_hidden_by_cur_user = @story.topic.hidden_by?(@user)
+      @story.topic.is_saved_by_cur_user = @story.topic.saved_by?(@user)
       @unread_counts = @ribbon.unread_counts(@merged_stories)
     end
 

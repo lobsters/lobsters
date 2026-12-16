@@ -76,7 +76,7 @@ if __FILE__ == $PROGRAM_NAME
         next
       end
 
-      if s.is_hidden_by_user?(u)
+      if s.topic.hidden_by?(u)
         # user has hidden this story
         next
       end
@@ -161,7 +161,7 @@ if __FILE__ == $PROGRAM_NAME
         next
       end
 
-      if c.story.is_hidden_by_user?(u)
+      if c.story.topic.hidden_by?(u)
         # user has hidden this story
         next
       end

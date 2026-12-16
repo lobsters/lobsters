@@ -65,7 +65,7 @@ class Notification < ApplicationRecord
       bad_comment: comment.score <= comment.flags,
       bad_parent_comment: parent_comment.nil? ? false : parent_comment.score <= parent_comment.flags || parent_comment.is_gone?,
       user_has_flagged_replier: !user.votes.filter { |v| v.story_id == story.id && v.vote == -1 && replier_comment_ids.include?(v.comment_id) }.empty?,
-      user_has_hidden_story: !user.hidings.filter { |h| h.story_id == story.id }.empty?,
+      user_has_hidden_story: user.hidings.any? { |h| story.topic.stories.map(&:id).include?(h.story_id) },
       user_has_filtered_tags_on_story: !(story.tags & user.tag_filter_tags).empty?
     }.compact_blank
 

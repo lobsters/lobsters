@@ -9,13 +9,12 @@ class HiddenStory < ApplicationRecord
   include Token
 
   def self.hide_story_for_user(story, user)
-    HiddenStory.where(story: story, user: user).first_or_initialize.save!
+    HiddenStory.where(story:, user:).first_or_initialize.save!
     story.update_score_and_recalculate!
   end
 
   def self.unhide_story_for_user(story, user)
-    Vote.where(story: story, user: user, comment: nil, vote: -1).delete_all
-    HiddenStory.where(story: story, user: user).delete_all
+    story.topic.unhide_for(user)
     story.update_score_and_recalculate!
   end
 end

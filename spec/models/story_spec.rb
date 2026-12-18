@@ -306,6 +306,21 @@ describe Story do
     expect(mod_log.action).to_not match(/normalize/)
   end
 
+  describe "url=" do
+    it "saves a new Origin with the Story, not when the URL is assigned" do
+      create(:domain, domain: "medium.com",
+        selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
+        replacement: "medium.com/\\1")
+
+      story = build(:story, url: "https://medium.com/alice/post")
+
+      expect(story.origin.identifier).to eq("medium.com/alice")
+      expect(Origin.find_by(identifier: "medium.com/alice")).to be_nil
+      story.save!
+      expect(Origin.find_by(identifier: "medium.com/alice").stories_count).to eq(1)
+    end
+  end
+
   describe "#public_similar_stories" do
     it "lists the similar headline stories that the user can see" do
       old = {url: "https://example.com", created_at: (Story::RECENT_DAYS + 1).days.ago}

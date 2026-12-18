@@ -91,12 +91,8 @@ class Domain < ApplicationRecord
     end.downcase
   end
 
-  def find_or_initialize_origin(url)
-    Origin.find_or_initialize_by(identifier: origin_identifier(url))
-  end
-
   def find_or_create_origin(url)
-    origin = find_or_initialize_origin(url)
+    origin = Origin.find_or_initialize_by(identifier: origin_identifier(url))
     return origin if origin.persisted?
 
     # unpersisted means invalid: raced another request, or an unusable identifier like too long

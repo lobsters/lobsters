@@ -72,22 +72,6 @@ class Origin < ApplicationRecord
     end
   end
 
-  def merge_into!(other)
-    transaction do
-      if banned? && !other.banned?
-        other.assign_attributes banned_at: banned_at,
-          banned_by_user_id: banned_by_user_id,
-          banned_reason: banned_reason
-        other.save! validate: false
-      end
-      Moderation.where(origin_id: id).update_all(origin_id: other.id)
-
-      destroy!
-    end
-
-    banned?
-  end
-
   def n_submitters
     stories.count("distinct user_id")
   end

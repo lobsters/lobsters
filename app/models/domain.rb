@@ -58,36 +58,20 @@ class Domain < ApplicationRecord
   end
 
   def refresh_origins!
-    moved = origins.ids.index_with { [] } # old origin id => new origin ids
+    affected = origins.ids.to_set
     stories.find_each do |story|
-      was = story.origin_id
       origin = find_or_create_origin(story.url)
       next if !origin
 
       # update_column skips the counter_cache, so the loop below resets stories_count
-      moved[origin.id] ||= []
-      (moved[was] ||= []) << origin.id if was && was != origin.id
+      affected << story.origin_id << origin.id
       story.update_column(:origin_id, origin.id)
     end
 
-    Origin.where(id: moved.keys).find_each do |origin|
+    Origin.where(id: affected).find_each do |origin|
       Origin.reset_counters(origin.id, :stories)
-      origin.reload
-
-      if origin.stories_count > 0
-        origin.update_column(:created_at, origin.stories.minimum(:created_at))
-        next
-      end
-
-      # an emptied Origin is a duplicate of the one its Stories moved to
-      successors = Origin.where(id: moved[origin.id].compact.uniq)
-      if successors.one?
-        origin.merge_into!(successors.first)
-      elsif origin.banned? || origin.moderation.present?
-        next # Stories split up, so no one Origin to hand its ban and modlog to
-      else
-        origin.destroy!
-      end
+      oldest = origin.stories.minimum(:created_at)
+      origin.update_column(:created_at, oldest) if oldest
     end
   end
 

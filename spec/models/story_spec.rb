@@ -97,7 +97,7 @@ describe Story do
     expect(Story.count).to eq(1)
   end
 
-  it "parses domain properly" do
+  it "names its domain and origin for the host of its url" do
     story = Story.new
     {
       "http://example.com" => "example.com",
@@ -108,9 +108,10 @@ describe Story do
       "http://flub.example.com" => "flub.example.com",
       "http://www10.org" => "www10.org",
       "http://www10.example.org" => "example.org"
-    }.each_pair do |url, domain|
+    }.each_pair do |url, host|
       story.url = url
-      expect(story.domain.domain).to eq(domain)
+      expect(story.domain.domain).to eq(host)
+      expect(story.origin.identifier).to eq(host)
     end
   end
 

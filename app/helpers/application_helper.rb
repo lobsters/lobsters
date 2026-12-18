@@ -24,6 +24,14 @@ module ApplicationHelper
     end
   end
 
+  def link_to_origin(story)
+    origin = story.origin
+    return if origin.nil?
+
+    whole_domain = origin.identifier.casecmp?(story.domain.domain)
+    link_to origin.identifier, whole_domain ? domain_path(story.domain) : origin_path(origin), class: "domain"
+  end
+
   def divider_tag
     content_tag(:span, " | ", aria: {hidden: "true"})
   end

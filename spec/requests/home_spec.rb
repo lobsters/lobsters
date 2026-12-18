@@ -43,6 +43,36 @@ describe "home", type: :request do
     end
   end
 
+  describe "#index" do
+    it "links a story to its domain page, or to its origin page when a rule names an author" do
+      create(:domain, domain: "medium.com",
+        selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
+        replacement: "medium.com/\\1")
+      create(:story, url: "https://example.com/post")
+      create(:story, url: "https://medium.com/alice/post")
+
+      get "/newest"
+
+      expect(response.body).to include('href="/domains/example.com"')
+      expect(response.body).to include('href="/origins/medium.com%2Falice"')
+    end
+  end
+
+  describe "#for_origin" do
+    it "lists the stories of the origin and links the domains they are from" do
+      create(:domain, domain: "foo.github.io",
+        selector: "\\Ahttps?://foo.github.io.*\\z",
+        replacement: "github.com/foo")
+      story = create(:story, url: "https://foo.github.io/bar")
+
+      get "/origins/github.com/foo"
+
+      expect(response).to be_successful
+      expect(response.body).to include(story.title)
+      expect(response.body).to include('part of <a href="/domains/foo.github.io">')
+    end
+  end
+
   describe "#for_domain" do
     it "returns 404 for non-existent domain" do
       expect { get "/domains/unseen.domain" }.to raise_error(ActiveRecord::RecordNotFound)

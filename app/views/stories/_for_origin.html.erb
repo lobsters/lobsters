@@ -1,6 +1,9 @@
 <%# locals: (origin:, stories:) -%>
 <p>
-  <%= origin.identifier %> (part of <%= link_to origin.domain.domain, origin.domain %>):
+  <%= origin.identifier %>
+  <% if (domains = origin.domains.order(:domain)).any? %>
+    (part of <%= safe_join(domains.map { link_to it.domain, it }, ", ") %>):
+  <% end %>
   <%= "#{number_with_delimiter origin.stories_count} story".pluralize(origin.stories_count) %> from
   <%= "#{number_with_delimiter origin.n_submitters} submitter".pluralize(origin.n_submitters) %>
 

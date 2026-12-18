@@ -1,9 +1,7 @@
-# The unique value to identify an Origin is 'identifier', not the tuple (domain, identifier).
-# Origin.domain is set from the identifier to support sharing an Origin between Domains. The URLs
-# foo.github.io and github.com/foo have two different Domains that both produce the Origin with
-# identifier github.com/foo. That Origin's domain is set to github.com.
+# An Origin is who published a Story: usually a whole host (example.com), but
+# sometimes only part of one (github.com/alice). The Domain model controls how
+# Origins split hosts or join across hosts (github.com/alice + # alice.github.io).
 class Origin < ApplicationRecord
-  belongs_to :domain
   has_many :stories
   belongs_to :banned_by_user,
     class_name: "User",
@@ -23,15 +21,6 @@ class Origin < ApplicationRecord
 
   def self./(identifier)
     find_by! identifier:
-  end
-
-  # the identifier picks the Domain, so unifying foo.github.io into github.com/foo moves the
-  # Origin to the Domain that owns it now. Domain#find_or_initialize_origin supplies the fallback
-  # for a host no Domain has yet.
-  def identifier=(s)
-    super
-    found = Domain.find_by(domain: Utils::URL_RE.match("https://#{s}")&.[](:domain))
-    self.domain = found if found
   end
 
   def ban_by_user_for_reason!(banner, reason)
@@ -70,6 +59,10 @@ class Origin < ApplicationRecord
     if banned_at.present? != banned_reason.present?
       errors.add(:base, "A reason is required to ban.")
     end
+  end
+
+  def domains
+    Domain.where(id: stories.select(:domain_id))
   end
 
   def n_submitters

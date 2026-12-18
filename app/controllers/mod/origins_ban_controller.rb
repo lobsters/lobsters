@@ -4,7 +4,6 @@ class Mod::OriginsBanController < Mod::ModController
   def create_and_ban
     @origin = Origin.new(identifier: params[:identifier])
     Origin.transaction do
-      @origin.domain = Domain.where(domain: @origin.identifier.split("/").first).first_or_create!
       @origin.ban_by_user_for_reason!(@user, origin_params[:banned_reason])
     end
     flash[:success] = "Origin created and banned"

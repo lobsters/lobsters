@@ -3,7 +3,7 @@
   <%= domain.domain %>:
   <%= "#{number_with_delimiter domain.stories_count} story".pluralize(domain.stories_count) %> from
   <%= "#{number_with_delimiter domain.n_submitters} submitter".pluralize(domain.n_submitters) %>
-  <% if domain.origins.count > 0 %>
+  <% if domain.origins.where.not(identifier: domain.domain).exists? %>
     with <%= link_to "#{number_with_delimiter domain.origins.count} origins", domain_origins_path(domain) %>
   <% end %>
 

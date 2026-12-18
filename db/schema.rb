@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_171450) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_185203) do
   create_table "action_mailbox_inbound_emails", force: :cascade do |t|
     t.integer "status", default: 0, null: false
     t.string "message_id", null: false
@@ -367,7 +367,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_171450) do
   end
 
   create_table "origins", force: :cascade do |t|
-    t.bigint "domain_id", null: false
     t.string "identifier", null: false, collation: "NOCASE"
     t.integer "stories_count", default: 0, null: false
     t.datetime "banned_at"
@@ -377,7 +376,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_171450) do
     t.datetime "updated_at", null: false
     t.string "token", null: false
     t.index ["banned_by_user_id"], name: "index_origins_on_banned_by_user_id"
-    t.index ["domain_id"], name: "index_origins_on_domain_id"
     t.index ["identifier"], name: "index_origins_on_identifier", unique: true
     t.index ["token"], name: "index_origins_on_token", unique: true
   end
@@ -618,7 +616,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_171450) do
   add_foreign_key "moderations", "users"
   add_foreign_key "moderations", "users", column: "moderator_user_id"
   add_foreign_key "notifications", "users"
-  add_foreign_key "origins", "domains"
   add_foreign_key "origins", "users", column: "banned_by_user_id"
   add_foreign_key "read_ribbons", "stories"
   add_foreign_key "read_ribbons", "users"

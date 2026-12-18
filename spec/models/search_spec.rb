@@ -59,6 +59,7 @@ describe Search do
     Story.where(id: @stories).update_all(topic_id: nil)
     Topic.where(headline: @stories).delete_all
     @stories.each { |s| s.reload.destroy! }
+    Origin.delete_all
     Domain.delete_all
     Keystore.delete_all
     @alice&.destroy!

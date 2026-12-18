@@ -8,7 +8,6 @@ class Domain < ApplicationRecord
     class_name: "User",
     inverse_of: false,
     optional: true
-  has_many :origins, dependent: :restrict_with_exception
   has_one :moderation, dependent: :restrict_with_exception
 
   include Token
@@ -52,6 +51,12 @@ class Domain < ApplicationRecord
     Regexp.new(selector, Regexp::IGNORECASE, timeout: 0.1)
   end
 
+  def origins
+    Origin.where(id: stories.select(:origin_id))
+      .or(Origin.where(identifier: domain))
+      .or(Origin.where("identifier LIKE ? ESCAPE '!'", "#{Origin.sanitize_sql_like(domain, "!")}/%"))
+  end
+
   def update_origins
     return unless saved_change_to_selector? || saved_change_to_replacement?
     refresh_origins!
@@ -78,26 +83,21 @@ class Domain < ApplicationRecord
   # github.com/foo -> github.com/foo
   # github.com/foo/bar -> github.com/foo
   def origin_identifier(url)
-    return nil if selector.blank? || replacement.blank?
-
-    if url.match?(selector_regexp)
+    if selector.present? && replacement.present? && url.match?(selector_regexp)
       url.sub(selector_regexp, replacement)
     else
-      # if the URL isn't matched, the identifier is the bare domain (handles root + partial regexps)
+      # without a rule or a match the identifier is the bare domain (handles root + partial regexps)
       domain
     end.downcase
   end
 
   def find_or_initialize_origin(url)
-    identifier = origin_identifier(url)
-    return nil if identifier.nil?
-
-    Origin.find_or_initialize_by(identifier: identifier) { |o| o.domain ||= self }
+    Origin.find_or_initialize_by(identifier: origin_identifier(url))
   end
 
   def find_or_create_origin(url)
     origin = find_or_initialize_origin(url)
-    return origin if origin.nil? || origin.persisted?
+    return origin if origin.persisted?
 
     # unpersisted means invalid: raced another request, or an unusable identifier like too long
     origin.save ? origin : Origin.find_by(identifier: origin.identifier)

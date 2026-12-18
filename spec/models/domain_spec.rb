@@ -68,35 +68,11 @@ RSpec.describe Domain, type: :model do
 
       expect(from_pages).to be_persisted
       expect(from_pages).to eq(from_github)
-      expect(from_pages.domain).to eq(github)
     end
 
-    it "falls back to the submitting Domain when no Domain matches the identifier" do
-      pages = create(:domain, domain: "foo.github.io",
-        selector: "\\Ahttps?://foo.github.io.*\\z",
-        replacement: "github.com/foo")
-
-      origin = pages.find_or_create_origin("https://foo.github.io/bar")
-
-      expect(origin.identifier).to eq("github.com/foo")
-      expect(origin.domain).to eq(pages)
-    end
-
-    it "re-points the Domain when the identifier changes" do
+    it "attaches a Story to an Origin that another Domain made" do
       github = create(:domain, :github_with_selector)
-      pages = create(:domain, domain: "foo.github.io",
-        selector: "\\Ahttps?://foo.github.io.*\\z",
-        replacement: "foo.github.io")
-      origin = pages.find_or_create_origin("https://foo.github.io/bar")
-      expect(origin.domain).to eq(pages)
-
-      origin.identifier = "github.com/foo"
-
-      expect(origin.domain).to eq(github)
-    end
-
-    it "attaches a Story to an Origin owned by another Domain" do
-      create(:domain, :github_with_selector).find_or_create_origin("https://github.com/foo")
+      github.find_or_create_origin("https://github.com/foo")
       pages = create(:domain, domain: "foo.github.io",
         selector: "\\Ahttps?://foo.github.io.*\\z",
         replacement: "github.com/foo")
@@ -105,6 +81,21 @@ RSpec.describe Domain, type: :model do
 
       expect(story.reload.origin).to eq(Origin / "github.com/foo")
       expect(pages.reload.stories_count).to eq(1)
+    end
+  end
+
+  describe "origins" do
+    it "lists the Origins of its stories and those named under its host" do
+      github = create(:domain, :github_with_selector)
+      pages = create(:domain, domain: "foo.github.io",
+        selector: "\\Ahttps?://foo.github.io.*\\z",
+        replacement: "github.com/foo")
+      story = create(:story, url: "https://foo.github.io/bar")
+      banned_unseen = create(:origin, :banned, identifier: "github.com/slopper")
+      create(:origin, identifier: "github.com.example/other")
+
+      expect(pages.origins).to contain_exactly(story.origin)
+      expect(github.origins).to contain_exactly(story.origin, banned_unseen)
     end
   end
 
@@ -157,6 +148,18 @@ RSpec.describe Domain, type: :model do
       expect(emptied.reload).to be_banned
       expect(Moderation.where(origin: emptied).pluck(:action, :reason)).to eq([["Banned", "spam"]])
       expect(Origin / "medium.com/author").not_to be_banned
+    end
+
+    it "does not widen the ban of an author to the host when the rule is removed" do
+      alice = create(:story, url: "https://medium.com/alice/aaa").origin
+      alice.ban_by_user_for_reason!(create(:user), "spam")
+
+      domain.update! selector: "", replacement: ""
+
+      expect(alice.reload).to be_banned
+      expect(alice.stories_count).to eq(0)
+      expect(Origin / "medium.com").not_to be_banned
+      expect((Origin / "medium.com").stories_count).to eq(1)
     end
   end
 

@@ -44,11 +44,7 @@ class="story <%= story.current_upvoted? ? "upvoted" : "" %>
     <% end %>
     <% if story.can_be_seen_by_user?(@user) %>
       <%= render partial: "stories/tags", locals: {story: story} %>
-      <% if story.origin.present? %>
-        <%= link_to story.origin.identifier, origin_path(story.origin), class: 'domain' %>
-      <% elsif story.domain.present? %>
-        <%= link_to story.domain.domain, domain_path(story.domain), class: 'domain' %>
-      <% end %>
+      <%= link_to_origin story %>
     <% end %>
 
     <% if story.can_be_seen_by_user?(@user) && @user&.show_story_previews? %>

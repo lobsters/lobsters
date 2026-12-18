@@ -303,7 +303,7 @@ describe "merged stories", type: :request do
 
   it "lists a merged story on its origin page" do
     response = create(:story, :merged, title: "Response", url: "https://response.example.org/1", merged_into: story)
-    response.update_columns(origin_id: create(:origin, domain: response.domain, identifier: "response.example.org/q").id)
+    response.update_columns(origin_id: create(:origin, identifier: "response.example.org/q").id)
 
     get "/origins/response.example.org/q"
 

@@ -40,11 +40,7 @@ classes = [
       <% end %>
 
       <%= render partial: "stories/tags", locals: {story: ms} %>
-      <% if ms.origin.present? %>
-        <%= link_to ms.origin.identifier, origin_path(ms.origin), class: 'domain' %>
-      <% elsif ms.domain.present? %>
-        <%= link_to ms.domain.domain, domain_path(ms.domain), class: 'domain' %>
-      <% end %>
+      <%= link_to_origin ms %>
 
       <div class="byline">
         <span><%= ms.user_is_author? ? "authored by" : "via" %></span>

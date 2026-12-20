@@ -78,6 +78,15 @@ describe "home", type: :request do
       expect { get "/domains/unseen.domain" }.to raise_error(ActiveRecord::RecordNotFound)
     end
 
+    it "serves a whole-host Origin that has no Domain" do
+      create(:origin, identifier: "banned.example")
+
+      get "/domains/banned.example"
+
+      expect(response).to be_successful
+      expect(response.body).to include("banned.example", "0 stories", "/domains/banned.example.rss")
+    end
+
     it "returns 200 for existing domains" do
       story = create(:story)
       get "/domains/#{story.domain.domain}"

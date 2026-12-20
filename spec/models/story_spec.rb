@@ -97,6 +97,50 @@ describe Story do
     expect(Story.count).to eq(1)
   end
 
+  describe "check_not_banned_origin" do
+    before { create(:user, :inactive) }
+
+    let!(:medium) {
+      create(:domain, domain: "medium.com",
+        selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
+        replacement: "medium.com/\\1")
+    }
+
+    def url_errors(url)
+      build(:story, url:).tap(&:valid?).errors[:url]
+    end
+
+    it "enforces bans of origins" do
+      create(:origin, :banned, identifier: "medium.com/alice", banned_reason: "spam")
+
+      story = build(:story, url: "https://medium.com/alice/post")
+      expect(build(:story, url: "https://medium.com/bob/post")).to be_valid
+
+      expect(story).not_to be_valid
+      expect(story.errors[:url]).to eq(["is from banned origin medium.com/alice: spam"])
+      expect(ModNote.last.note).to include("banned origin")
+    end
+
+    it "enforces bans of origins at the domain level" do
+      create(:origin, :banned, identifier: "medium.com", banned_reason: "spam")
+      refused = ["is from banned origin medium.com: spam"]
+
+      expect(url_errors("https://medium.com/alice/post")).to eq(refused)
+      expect(url_errors("https://medium.com/")).to eq(refused)
+      expect(url_errors("https://www.medium.com/alice/post")).to eq(refused)
+      expect(url_errors("https://subdomain.medium.com/post")).to eq([])
+    end
+
+    it "enforces bans when rules cross hostnames" do
+      create(:domain, domain: "alice.github.io",
+        selector: "\\Ahttps?://alice.github.io.*\\z",
+        replacement: "github.com/alice")
+      create(:origin, :banned, identifier: "alice.github.io", banned_reason: "spam")
+
+      expect(url_errors("https://alice.github.io/post")).to eq(["is from banned origin alice.github.io: spam"])
+    end
+  end
+
   it "names its domain and origin for the host of its url" do
     story = Story.new
     {

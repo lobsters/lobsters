@@ -2,17 +2,27 @@ require "rails_helper"
 
 RSpec.describe "moderations", type: :request do
   describe "#index" do
-    let(:domain) { create :domain }
+    let(:origin) { create :origin, identifier: "origin.example" }
 
     context "with fewer entries than two pages" do
       it "shows the first page", :aggregate_failures do
-        Moderation.create!(domain: domain, action: "Unbanned domain")
+        Moderation.create!(origin: origin, action: "Unbanned domain")
         get "/moderations"
 
         expect(response).to be_successful
         expect(response.body).to include("Moderation Log")
-        expect(response.body).to include(domain.domain)
+        expect(response.body).to include(origin.identifier)
         expect(response.body).not_to include("Page 2")
+      end
+
+      it "calls an Origin that is a whole host a Domain and links its domain page" do
+        Moderation.create!(origin: origin, action: "Banned")
+        Moderation.create!(origin: create(:origin, identifier: "github.com/alice"), action: "Banned")
+
+        get "/moderations"
+
+        expect(response.body).to match(/Domain <a href="\/domains\/origin.example">/)
+        expect(response.body).to match(/Origin <a href="\/origins\/github.com%2Falice">/)
       end
     end
 
@@ -20,14 +30,14 @@ RSpec.describe "moderations", type: :request do
       it "shows the page ignoring extra params", :aggregate_failures do
         # Ensure we end up with two pages of results
         (ModerationsController::ENTRIES_PER_PAGE * 2).times do
-          Moderation.create!(domain: domain, action: "Banned domain")
+          Moderation.create!(origin: origin, action: "Banned domain")
         end
 
         get "/moderations"
 
         expect(response).to be_successful
         expect(response.body).to include("Moderation Log")
-        expect(response.body).to include(domain.domain)
+        expect(response.body).to include(origin.identifier)
         expect(response.body).to include("Page 2")
       end
     end
@@ -90,15 +100,28 @@ RSpec.describe "moderations", type: :request do
       let(:story) { create :story, title: "How to 10x your pipeline with this one weird trick" }
 
       it "shows entries matching the filters" do
-        Moderation.create!(domain: domain, action: "Updated origin regex")
+        Moderation.create!(origin: origin, action: "Updated origin regex")
         Moderation.create!(story: story, action: "Edited title")
 
-        get "/moderations", params: {what: {domains: "1"}}
+        get "/moderations", params: {what: {origins: "1"}}
 
         expect(response).to be_successful
         expect(response.body).to include("Moderation Log")
-        expect(response.body).to include(domain.domain)
+        expect(response.body).to include(origin.identifier)
         expect(response.body).not_to include(story.title)
+      end
+
+      it "reads a domains filter as origins" do
+        Moderation.create!(origin: origin, action: "Banned")
+        Moderation.create!(story: story, action: "Edited title")
+
+        get "/moderations", params: {what: {domains: "domains"}}
+
+        expect(response).to be_successful
+        expect(response.body).to include(origin.identifier)
+        expect(response.body).not_to include(story.title)
+        expect(response.body).to match(/<input[^>]*name="what\[origins\]"[^>]*checked/)
+        expect(response.body).not_to match(/<input[^>]*name="what\[stories\]"[^>]*checked/)
       end
     end
 
@@ -107,29 +130,29 @@ RSpec.describe "moderations", type: :request do
       it "shows the page ignoring extra params", :aggregate_failures do
         # Ensure we end up with two pages of results
         (ModerationsController::ENTRIES_PER_PAGE * 2).times do
-          Moderation.create!(domain: domain, action: "Did something useful, hopefully")
+          Moderation.create!(origin: origin, action: "Did something useful, hopefully")
         end
 
         get "/moderations", params: {action: "u99p5"}
 
         expect(response).to be_successful
         expect(response.body).to include("Moderation Log")
-        expect(response.body).to include(domain.domain)
+        expect(response.body).to include(origin.identifier)
         expect(response.body).to include("Page 2")
       end
     end
 
     context "when filtering with no matching results" do
       it "shows an empty page without error", :aggregate_failures do
-        # Create some domain moderations but no user moderations
-        Moderation.create!(domain: domain, action: "Updated domain")
+        # Create some origin moderations but no user moderations
+        Moderation.create!(origin: origin, action: "Updated domain")
 
         # Filter for user moderations which don't exist
         get "/moderations", params: {what: {users: "users"}}
 
         expect(response).to be_successful
         expect(response.body).to include("Moderation Log")
-        expect(response.body).not_to include(domain.domain)
+        expect(response.body).not_to include(origin.identifier)
       end
     end
   end

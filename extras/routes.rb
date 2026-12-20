@@ -25,6 +25,16 @@ class Routes
       story_short_id_url(story, options)
     end
 
+    def origin_path origin, **options
+      identifier = origin.to_param
+      identifier.include?("/") ? super(identifier, **options) : domain_path(identifier, **options)
+    end
+
+    def origin_url origin, **options
+      identifier = origin.to_param
+      identifier.include?("/") ? super(identifier, **options) : domain_url(identifier, **options)
+    end
+
     def title_path story, anchor: nil
       story_short_id_path(story, title: story.title_as_slug, anchor:)
     end

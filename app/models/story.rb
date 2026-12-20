@@ -207,7 +207,6 @@ class Story < ApplicationRecord
   validate do
     if url.present?
       check_already_posted_recently?
-      check_not_banned_domain
       check_not_banned_origin
       check_not_new_domain_from_new_user
       check_not_brigading
@@ -297,21 +296,12 @@ class Story < ApplicationRecord
     end
   end
 
-  def check_not_banned_domain
-    return unless url.present? && new_record? && domain
-
-    if domain.banned?
-      ModNote.tattle_on_story_domain!(self, "banned")
-      errors.add(:url, "is from banned domain #{domain.domain}: #{domain.banned_reason}")
-    end
-  end
-
   def check_not_banned_origin
     return unless url.present? && new_record? && origin
 
-    if origin.banned?
+    if (banned = Origin.ban_of(origin.identifier, domain.domain))
       ModNote.tattle_on_story_origin!(self, "banned")
-      errors.add(:url, "is from banned origin #{origin.identifier}: #{origin.banned_reason}")
+      errors.add(:url, "is from banned origin #{banned.identifier}: #{banned.banned_reason}")
     end
   end
 

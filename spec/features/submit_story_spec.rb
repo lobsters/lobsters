@@ -174,7 +174,7 @@ RSpec.feature "Submitting Stories", type: :feature do
   end
 
   scenario "submitting a banned domain" do
-    create(:domain, :banned, domain: "example.com")
+    create(:origin, :banned, identifier: "example.com")
 
     expect {
       visit "/stories/new"

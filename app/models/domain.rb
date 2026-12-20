@@ -4,22 +4,15 @@
 # records at all. This has caused a fair amount of code duplication and brittle code.
 class Domain < ApplicationRecord
   has_many :stories
-  belongs_to :banned_by_user,
-    class_name: "User",
-    inverse_of: false,
-    optional: true
-  has_one :moderation, dependent: :restrict_with_exception
 
   include Token
 
-  validates :banned_reason, length: {maximum: 200}
   validates :domain, presence: true, length: {maximum: 255}, uniqueness: {case_sensitive: false}
   validates :selector, length: {maximum: 255}
   validates :replacement, length: {maximum: 255}
   validates :stories_count, numericality: {only_integer: true, greater_than_or_equal_to: 0}, presence: true
 
   validate :valid_selector
-  validate :banned_at_and_reason_set_together
 
   after_save :update_origins
 
@@ -101,36 +94,8 @@ class Domain < ApplicationRecord
     Origin.find_by(identifier: origin.identifier)
   end
 
-  def ban_by_user_for_reason!(banner, reason)
-    self.banned_at = Time.current
-    self.banned_by_user_id = banner.id
-    self.banned_reason = reason
-    save!
-
-    m = Moderation.new
-    m.moderator_user_id = banner.id
-    m.domain = self
-    m.action = "Banned"
-    m.reason = reason
-    m.save!
-  end
-
-  def unban_by_user_for_reason!(banner, reason)
-    self.banned_at = nil
-    self.banned_by_user_id = nil
-    self.banned_reason = nil
-    save!
-
-    m = Moderation.new
-    m.moderator_user_id = banner.id
-    m.domain = self
-    m.action = "Unbanned"
-    m.reason = reason
-    m.save!
-  end
-
-  def banned?
-    banned_at?
+  def ban
+    Origin.ban_of(domain)
   end
 
   def n_submitters
@@ -139,11 +104,5 @@ class Domain < ApplicationRecord
 
   def to_param
     domain
-  end
-
-  def banned_at_and_reason_set_together
-    if banned_at.present? != banned_reason.present?
-      errors.add(:base, "A reason is required to ban.")
-    end
   end
 end

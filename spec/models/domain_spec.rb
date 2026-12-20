@@ -146,102 +146,18 @@ RSpec.describe Domain, type: :model do
       expect(Origin / "medium.com").not_to be_banned
       expect((Origin / "medium.com").stories_count).to eq(1)
     end
-  end
 
-  describe "ban" do
-    let(:user) { create(:user) }
-    let(:domain) { create(:domain) }
+    it "does not lose a ban when a rule is added" do
+      story = create(:story, url: "https://example.com/alice/post")
+      host = story.origin
+      host.ban_by_user_for_reason!(create(:user), "spam")
 
-    before do
-      domain.ban_by_user_for_reason!(user, "Test reason")
-    end
+      story.domain.update! selector: "\\Ahttps?://example.com/+([^/]+).*\\z", replacement: "example.com/\\1"
 
-    describe "should be banned" do
-      it "has correct banned_at" do
-        expect(domain.banned_at).not_to be nil
-      end
-
-      it "has correct banned_by_user_id" do
-        expect(domain.banned_by_user_id).to eq user.id
-      end
-
-      it "has correct banned_reason" do
-        expect(domain.banned_reason).to eq "Test reason"
-      end
-    end
-
-    describe "should have moderation" do
-      before do
-        @moderation = Moderation.find_by(domain: domain)
-      end
-
-      it "moderation should be created" do
-        expect(@moderation).not_to be nil
-      end
-
-      it "has correct moderator_user_id" do
-        expect(@moderation.moderator_user_id).to eq user.id
-      end
-
-      it "has correct action" do
-        expect(@moderation.action).to eq "Banned"
-      end
-
-      it "has correct reason" do
-        expect(@moderation.reason).to eq "Test reason"
-      end
-    end
-  end
-
-  describe "unban" do
-    let(:user) { create(:user) }
-    let(:domain) {
-      create(
-        :domain,
-        banned_at: Time.current,
-        banned_by_user_id: user.id,
-        banned_reason: "test reason"
-      )
-    }
-
-    before do
-      domain.unban_by_user_for_reason!(user, "Test reason")
-    end
-
-    describe "should be unbanned" do
-      it "has empty banned_at" do
-        expect(domain.banned_at).to be nil
-      end
-
-      it "has empty banned_by_user_id" do
-        expect(domain.banned_by_user_id).to be nil
-      end
-
-      it "has empty banned_reason" do
-        expect(domain.banned_reason).to be nil
-      end
-    end
-
-    describe "should have moderation" do
-      before do
-        @moderation = Moderation.find_by(domain: domain)
-      end
-
-      it "moderation should be created" do
-        expect(@moderation).not_to be nil
-      end
-
-      it "has correct moderator_user_id" do
-        expect(@moderation.moderator_user_id).to eq user.id
-      end
-
-      it "has correct action" do
-        expect(@moderation.action).to eq "Unbanned"
-      end
-
-      it "has correct reason" do
-        expect(@moderation.reason).to eq "Test reason"
-      end
+      expect(story.reload.origin.identifier).to eq("example.com/alice")
+      expect(story.origin).not_to be_banned
+      expect(host.reload).to be_banned
+      expect(story.origin.ban).to eq(host)
     end
   end
 end

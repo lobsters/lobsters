@@ -97,19 +97,35 @@ class StoriesController < ApplicationController
   end
 
   def for_domain
-    @domain = Domain.find_by!(domain: params[:domain_name])
+    @domain = Domain.find_by(domain: params[:domain_name])
 
-    @stories, @show_more = get_from_cache(domain: @domain.domain) do
-      paginate @domain.stories.base(@user).not_hidden_by(@user).order(id: :desc)
+    if @domain
+      @stories, @show_more = get_from_cache(domain: @domain.domain) do
+        paginate @domain.stories.base(@user).not_hidden_by(@user).order(id: :desc)
+      end
+
+      @title = @domain.domain
+      @above = {partial: "for_domain", locals: {domain: @domain, stories: @stories}}
+
+      @rss_link = {
+        title: "RSS 2.0 - For #{@domain.domain}",
+        href: domain_url(@domain, format: :rss)
+      }
+    else
+      @origin = Origin / params[:domain_name]
+
+      @stories, @show_more = get_from_cache(identifier: @origin.identifier) do
+        paginate @origin.stories.base(@user).not_hidden_by(@user).order(id: :desc)
+      end
+
+      @title = @origin.identifier
+      @above = {partial: "for_origin", locals: {origin: @origin, stories: @stories}}
+
+      @rss_link = {
+        title: "RSS 2.0 - For #{@origin.identifier}",
+        href: domain_url(@origin, format: :rss)
+      }
     end
-
-    @title = @domain.domain
-    @above = {partial: "for_domain", locals: {domain: @domain, stories: @stories}}
-
-    @rss_link = {
-      title: "RSS 2.0 - For #{@domain.domain}",
-      href: domain_url(@domain, format: :rss)
-    }
 
     respond_to do |format|
       format.html { render action: "index" }

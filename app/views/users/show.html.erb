@@ -49,11 +49,8 @@
       <dt>Banned</dt>
       <dd>
         <%= how_long_ago_label(@showing_user.banned_at) %>
-        <% if @showing_user.banned_by_user %>
-          by <%= link_to @showing_user.banned_by_user.try(:username),
-            @showing_user.banned_by_user %>:
-            <em><%= @showing_user.banned_reason %></em>
-        <% end %>
+        by <%= link_to @showing_user.banned_by_user.username, @showing_user.banned_by_user %>:
+        <em><%= @showing_user.banned_reason %></em>
       </dd>
     <% end %>
 

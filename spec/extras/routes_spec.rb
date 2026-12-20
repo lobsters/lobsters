@@ -15,6 +15,12 @@ describe Routes do
     expect(Routes.title_path(s, anchor: "footer")).to eq "/s/abc123/hello_world#footer"
   end
 
+  it "routes origins to /origins and /domains" do
+    expect(Routes.origin_path(Origin.new(identifier: "example.com"))).to eq "/domains/example.com"
+    expect(Routes.origin_path(Origin.new(identifier: "github.com/alice"))).to eq "/origins/github.com%2Falice"
+    expect(Routes.origin_url("example.com", format: :rss)).to end_with "/domains/example.com.rss"
+  end
+
   it "routes to comments with anchors" do
     s = Story.new(short_id: "abc123", title: "Hello world!")
     c = Comment.new(story: s, short_id: "def456")

@@ -20,14 +20,14 @@ describe Moderation do
   it "validates a moderation linked to exactly one object" do
     user = create :user
     comment = create :comment, user: user
-    domain = create :domain
+    origin = create :origin
     story = create :story, user: user
     tag = create :tag
     action = "edited"
 
     valid_moderations = [
       Moderation.new(comment:, action:),
-      Moderation.new(domain:, action:),
+      Moderation.new(origin:, action:),
       Moderation.new(story:, action:),
       Moderation.new(tag:, action:),
       Moderation.new(user:, action:)
@@ -36,10 +36,10 @@ describe Moderation do
 
     invalid_moderations = [
       Moderation.new,
-      Moderation.new(comment:, domain:, action:),
-      Moderation.new(comment:, domain:, story:, action:),
-      Moderation.new(comment:, domain:, story:, tag:, action:),
-      Moderation.new(comment:, domain:, story:, tag:, user:, action:)
+      Moderation.new(comment:, origin:, action:),
+      Moderation.new(comment:, origin:, story:, action:),
+      Moderation.new(comment:, origin:, story:, tag:, action:),
+      Moderation.new(comment:, origin:, story:, tag:, user:, action:)
     ]
     invalid_moderations.each do |moderation|
       expect(moderation).not_to be_valid

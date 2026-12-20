@@ -7,7 +7,7 @@ class Mod::OriginsBanController < Mod::ModController
       @origin.ban_by_user_for_reason!(@user, origin_params[:banned_reason])
     end
     flash[:success] = "Origin created and banned"
-    redirect_to origin_path(@origin)
+    redirect_to Routes.origin_path(@origin)
   rescue ActiveRecord::RecordInvalid
     render "mod/origins/edit"
   end
@@ -20,7 +20,7 @@ class Mod::OriginsBanController < Mod::ModController
         @origin.ban_by_user_for_reason!(@user, origin_params[:banned_reason])
       end
       flash[:success] = "Origin updated."
-      redirect_to origin_path(@origin)
+      redirect_to Routes.origin_path(@origin)
     else
       flash.now[:error] = "Reason required for the modlog."
       render "mod/origins/edit"

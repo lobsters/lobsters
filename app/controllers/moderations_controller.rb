@@ -13,8 +13,7 @@ class ModerationsController < ApplicationController
       comments: moderation_params.dig(:what, :comments),
       tags: moderation_params.dig(:what, :tags),
       users: moderation_params.dig(:what, :users),
-      domains: moderation_params.dig(:what, :domains),
-      origins: moderation_params.dig(:what, :origins),
+      origins: moderation_params.dig(:what, :origins) || moderation_params.dig(:what, :domains),
       categories: moderation_params.dig(:what, :categories)
     }
     @what.transform_values! { true } if @what.values.none?
@@ -24,7 +23,6 @@ class ModerationsController < ApplicationController
       {comment: [:story, :user]},
       :tag,
       :user,
-      :domain,
       :origin,
       :category)
       .preload(comment: {story: {topic: :headline}})

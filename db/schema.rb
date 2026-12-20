@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_185203) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_204358) do
   create_table "action_mailbox_inbound_emails", force: :cascade do |t|
     t.integer "status", default: 0, null: false
     t.string "message_id", null: false
@@ -100,14 +100,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_185203) do
     t.string "domain", null: false, collation: "NOCASE"
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
-    t.datetime "banned_at", precision: nil
-    t.bigint "banned_by_user_id"
-    t.string "banned_reason", limit: 200
     t.string "selector"
     t.string "replacement"
     t.integer "stories_count", default: 0, null: false
     t.string "token", null: false
-    t.index ["banned_by_user_id"], name: "index_domains_on_banned_by_user_id"
     t.index ["domain"], name: "index_domains_on_domain", unique: true
     t.index ["token"], name: "index_domains_on_token", unique: true
   end
@@ -337,14 +333,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_185203) do
     t.text "reason"
     t.boolean "is_from_suggestions", default: false, null: false
     t.bigint "tag_id"
-    t.bigint "domain_id"
     t.bigint "category_id"
     t.bigint "origin_id"
     t.string "token", null: false
     t.index ["category_id"], name: "index_moderations_on_category_id"
     t.index ["comment_id"], name: "moderations_comment_id_fk"
     t.index ["created_at"], name: "index_moderations_on_created_at"
-    t.index ["domain_id"], name: "index_moderations_on_domain_id"
     t.index ["moderator_user_id"], name: "moderations_moderator_user_id_fk"
     t.index ["origin_id"], name: "index_moderations_on_origin_id"
     t.index ["story_id"], name: "moderations_story_id_fk"
@@ -583,7 +577,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_185203) do
   add_foreign_key "comments", "hats"
   add_foreign_key "comments", "stories"
   add_foreign_key "comments", "users"
-  add_foreign_key "domains", "users", column: "banned_by_user_id"
   add_foreign_key "hat_requests", "users"
   add_foreign_key "hats", "users"
   add_foreign_key "hats", "users", column: "granted_by_user_id"
@@ -609,7 +602,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_185203) do
   add_foreign_key "mod_notifications", "users"
   add_foreign_key "moderations", "categories"
   add_foreign_key "moderations", "comments"
-  add_foreign_key "moderations", "domains"
   add_foreign_key "moderations", "origins"
   add_foreign_key "moderations", "stories"
   add_foreign_key "moderations", "tags"

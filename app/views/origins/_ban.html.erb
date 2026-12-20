@@ -1,0 +1,9 @@
+<%# locals: (ban:) -%>
+<% if ban %>
+  <p>
+    <%= link_to ban.identifier, Routes.origin_path(ban) %> banned
+    <%= how_long_ago_label(ban.banned_at) %>
+    by <%= link_to ban.banned_by_user.username, ban.banned_by_user %>:
+    <em><%= ban.banned_reason %></em>
+  </p>
+<% end %>

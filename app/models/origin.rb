@@ -7,7 +7,7 @@ class Origin < ApplicationRecord
     class_name: "User",
     inverse_of: false,
     optional: true
-  has_one :moderation, dependent: :restrict_with_exception
+  has_many :moderations, dependent: :restrict_with_exception
 
   validates :identifier, presence: true, length: {maximum: 255}, uniqueness: {case_sensitive: false}
   validates :stories_count, numericality: {only_integer: true, greater_than_or_equal_to: 0}, presence: true
@@ -18,6 +18,12 @@ class Origin < ApplicationRecord
 
   # weird that this isn't automatic for new records
   after_create { Origin.reset_counters(id, :stories) }
+
+  scope :banned, -> { where.not(banned_at: nil) }
+
+  def self.ban_of(*identifiers)
+    banned.find_by(identifier: identifiers.flat_map { [it, it.split("/").first] }.uniq)
+  end
 
   def self./(identifier)
     find_by! identifier:
@@ -53,6 +59,18 @@ class Origin < ApplicationRecord
 
   def banned?
     banned_at?
+  end
+
+  def ban
+    Origin.ban_of(identifier)
+  end
+
+  def domain_only?
+    identifier.exclude?("/")
+  end
+
+  def term
+    domain_only? ? "Domain" : "Origin"
   end
 
   def banned_at_and_reason_set_together

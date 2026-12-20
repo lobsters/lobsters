@@ -10,16 +10,4 @@
   <%= link_to 'Edit', edit_mod_origin_path(origin) if @user&.is_moderator?  %>
 </p>
 
-
-
-<% if origin.banned? %>
-  <p>
-    Banned
-    <%= how_long_ago_label(origin.banned_at) %>
-    <% if origin.banned_by_user %>
-      by <%= link_to origin.banned_by_user.try(:username), origin.banned_by_user %>:
-      <em><%= origin.banned_reason %></em>
-    <% end %>
-  </p>
-<% end %>
-
+<%= render "origins/ban", ban: origin.ban %>

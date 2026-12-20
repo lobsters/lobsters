@@ -24,41 +24,8 @@
 
   <br><br><hr><br>
 
-  <% if @domain.banned_at %>
-    <label>Status</label>
-    <span class="d">
-      Banned
-    </span>
-    <br>
-
-    <label>Banned Reason</label>
-    <span class="d">
-      <%= @domain.banned_reason %>
-    </span>
-    <br>
-
-    <label>Banned At</label>
-    <span class="d">
-      <%= @domain.banned_at %>
-    </span>
-    <br>
-
-    <label>Banned by User</label>
-    <span class="d">
-      <%= @domain.banned_by_user.username %>
-    </span>
-  <% end %>
-
-  <%= form_with model: @domain, url: @domain.new_record? ? mod_create_and_ban_domain_path(domain_name: @domain.domain) : mod_ban_domain_path(domain_name: @domain.domain) do |f| %>
-    <%= hidden_field_tag :new_domain, @domain.new_record? %>
-
-    <div class="boxline">
-      <%= f.label :banned_reason, "#{caption_of_button(@domain)} Reason" %>
-      <%= f.text_field :banned_reason, required: true, value: '' %>
-    </div>
-
-    <div class="boxline">
-        <%= f.submit caption_of_button(@domain), class: 'deletion' %>
-    </div>
-  <% end %>
+  <%= render "origins/ban", ban: @domain.ban %>
+  <p>
+    To ban this host, <%= link_to "ban the origin #{@domain.domain}", edit_mod_origin_path(@domain.domain) %>.
+  </p>
 </div>

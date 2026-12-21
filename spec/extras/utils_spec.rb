@@ -17,7 +17,16 @@ describe Utils do
       "https://e.com/index.html" => true,
       "https://en.wikipedia.org/wiki/Clerks_(film)" => true, # parens ok
       "http://aaonline.fr/search.php?search&criteria[title-contains]=debian" => true, # brackets ok
-      "https://e.com/?foo=bar#anchor" => true # querystring, anchor
+      "https://e.com/?foo=bar#anchor" => true, # querystring, anchor
+      "https://groups.google.com/forum/#!searchin/alt.hackers/Linus|sort:relevance" => false,
+      "https://e.com/caf\u00e9" => false, # not ASCII
+      "https://e.com/post (2011)" => false,
+      "https://e.com/ " => false,
+      "https://e e.com/" => false,
+      "https://user:pass@e.com/" => false,
+      "https://e.com?a=b.c/d" => true, # querystring without a path
+      "https://e.com#a.b/c" => true,
+      "https://evil.com%5C@e.com/" => false
     }.each do |input, valid|
       it "validates" do
         ret = Utils::URL_RE.match? input

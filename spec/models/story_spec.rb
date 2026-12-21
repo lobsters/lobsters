@@ -286,6 +286,13 @@ describe Story do
     expect(s.url).to eq("https://factorable.net/")
   end
 
+  it "strips whitespace and invisible characters from around its url" do
+    s = build(:story, url: " https://example.com/a.pdf?dl=0\uFEFF\u00A0\n")
+
+    expect(s.url).to eq("https://example.com/a.pdf?dl=0")
+    expect(s).to be_valid
+  end
+
   it "calculates tag changes properly" do
     s = create(:story, title: "blah", tags: Tag.where(tag: ["tag1", "tag2"]))
 

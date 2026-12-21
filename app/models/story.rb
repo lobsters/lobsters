@@ -1041,8 +1041,9 @@ class Story < ApplicationRecord
   end
 
   def url=(u)
+    # \p{Cf} is invisible characters like BOM
+    u = u.to_s.gsub(/\A[[:space:]\p{Cf}]+|[[:space:]\p{Cf}]+\z/, "")
     return if u.blank?
-    u = u.strip
 
     # strip out tracking query params
     if (match = u.match(/\A([^?]+)\?(.+)\z/))

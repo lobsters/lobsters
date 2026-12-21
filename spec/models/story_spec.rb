@@ -350,6 +350,27 @@ describe Story do
     expect(mod_log.action).to_not match(/normalize/)
   end
 
+  describe "check_not_new_domain_from_new_user" do
+    it "stops a new user submitting a domain's first story, but not an Origin that's part of a domain" do
+      create(:domain, domain: "medium.com",
+        selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
+        replacement: "medium.com/\\1")
+      create(:story, url: "https://seen.example/post")
+      newbie = create(:user, created_at: 1.day.ago)
+
+      seen = build(:story, url: "https://seen.example/other", user: newbie)
+      unseen = build(:story, url: "https://unseen.example/post", user: newbie)
+      part_of_domain = build(:story, url: "https://medium.com/bob/post", user: newbie)
+      from_old_user = build(:story, url: "https://unseen.example/post")
+
+      expect(seen).to be_valid
+      expect(unseen).not_to be_valid
+      expect(unseen.errors[:url]).to include("is an unseen domain from a new user.")
+      expect(part_of_domain).to be_valid
+      expect(from_old_user).to be_valid
+    end
+  end
+
   describe "url=" do
     it "saves a new Origin with the Story, not when the URL is assigned" do
       create(:domain, domain: "medium.com",

@@ -82,7 +82,7 @@ RSpec.feature "Submitting Stories", type: :feature do
   scenario "new user submitting an unseen domain" do
     inactive_user # TODO: remove reference after satisfying rubocop RSpec/LetSetup properly
     user.update!(created_at: 1.day.ago)
-    refute(Domain.where(domain: "example.net").exists?)
+    refute(Origin.where(identifier: "example.net").exists?)
     expect {
       visit "/stories/new"
       fill_in "URL", with: "https://example.net/story"

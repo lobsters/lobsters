@@ -302,9 +302,9 @@ class Story < ApplicationRecord
   end
 
   def check_not_new_domain_from_new_user
-    return unless url.present? && new_record? && domain
+    return unless url.present? && new_record? && origin&.domain_only?
 
-    if user&.is_new? && domain.stories.not_deleted(nil).count == 0
+    if user&.is_new? && origin.stories.not_deleted(nil).count == 0
       errors.add :url, "is an unseen domain from a new user."
       self.new_user_acculturation_error = ModMail.create_inviter_discussion! user: user, message: <<~MESSAGE
         Hi,

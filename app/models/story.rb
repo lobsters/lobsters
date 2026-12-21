@@ -251,7 +251,7 @@ class Story < ApplicationRecord
   # Recalculates the cached normalized URL for each story, should be run whenever
   # Utils.normalize changes so that new stories can locate old similar ones correctly.
   def self.refresh_normalized_urls!
-    Story.where.not(url: "").find_each { |s| s.update_columns normalized_url: Utils.normalize(s.url) }
+    Story.find_each { |s| s.update_columns normalized_url: Utils.normalize(s.url) }
   end
 
   def self.update_cached_columns

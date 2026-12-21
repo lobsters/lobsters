@@ -17,6 +17,14 @@ describe Story do
     )
   end
 
+  it "stores absent urls as null" do
+    story = create(:story, url: "", description: "text post")
+
+    expect(story.reload.url).to be_nil
+    expect(story.normalized_url).to be_nil
+    expect(story.as_json[:url]).to be_nil
+  end
+
   it "requires a url or a description" do
     expect { create(:story, title: "hello", url: "", description: "") }.to raise_error
 

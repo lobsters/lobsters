@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_210906) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_215706) do
   create_table "action_mailbox_inbound_emails", force: :cascade do |t|
     t.integer "status", default: 0, null: false
     t.string "message_id", null: false
@@ -397,7 +397,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_210906) do
   create_table "stories", force: :cascade do |t|
     t.datetime "created_at", precision: nil
     t.bigint "user_id", null: false
-    t.string "url", limit: 250, default: ""
+    t.string "url", limit: 250
     t.string "normalized_url"
     t.string "title", limit: 150, default: "", null: false
     t.text "description"

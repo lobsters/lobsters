@@ -46,7 +46,7 @@ class Sponge
   MAX_TIME = 60
   MAX_DNS_TIME = 5
 
-  attr_accessor :debug, :last_res, :timeout, :ssl_verify, :max_body_bytes
+  attr_accessor :debug, :last_res, :timeout, :max_body_bytes
 
   # primarily sourced from rfc6890
   BAD_NETS = [
@@ -104,7 +104,6 @@ class Sponge
   def initialize
     @cookies = {}
     @timeout = MAX_TIME
-    @ssl_verify = OpenSSL::SSL::VERIFY_PEER
     @max_body_bytes = 5.megabytes
   end
 
@@ -193,7 +192,7 @@ class Sponge
       host.use_ssl = true
       host.address = uri.host
       host.custom_conn_address = ip.to_s
-      host.verify_mode = ssl_verify ? OpenSSL::SSL::VERIFY_PEER : OpenSSL::SSL::VERIFY_NONE
+      host.verify_mode = OpenSSL::SSL::VERIFY_PEER
     end
 
     send_headers = headers.dup

@@ -1212,9 +1212,6 @@ class Story < ApplicationRecord
       if !@fetched_response
         s = Sponge.new
         s.timeout = 3
-        # User submitted URLs may have an incorrect https certificate, but we
-        # don't want to fail the retrieval for this. Security risk is minimal.
-        s.ssl_verify = false
         headers = {
           "User-agent" => "#{Rails.application.domain} for #{fetching_ip}",
           "Referer" => Rails.application.domain

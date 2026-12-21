@@ -88,6 +88,21 @@ describe "stories", type: :request do
     end
   end
 
+  describe "#fetch_url_attributes" do
+    before { sign_in user }
+
+    it "returns the url without a title when the site's certificate is bad" do
+      allow(Resolv).to receive(:getaddresses).and_return(["1.2.3.4"])
+      allow_any_instance_of(Net::HTTP).to receive(:request)
+        .and_raise(OpenSSL::SSL::SSLError, "certificate verify failed")
+
+      post "/stories/fetch_url_attributes.json", params: {fetch_url: "https://expired.example.com/post"}
+
+      expect(response).to have_http_status(200)
+      expect(JSON.parse(response.body)).to eq({"url" => "https://expired.example.com/post", "title" => ""})
+    end
+  end
+
   describe "#delete" do
     before { sign_in user }
 

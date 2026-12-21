@@ -143,11 +143,15 @@ class MastodonApp < ApplicationRecord
   # user may input hostname (foo.social), url (https://foo.social/@user), or user (@user@foo.social)
   # extract hostname from possible URL
   def self.sanitized_instance_name(instance_name)
-    instance_name
+    name = instance_name
       .to_s
       .strip
-      .delete_prefix("https://")
-      .split("/").first
+      .downcase
+      .sub(%r{\Ahttps?://}, "")
+      .split(%r{[/?#\\]}).first
+      .to_s
       .split("@").last
+      .to_s
+    name if name.match?(/\A[a-z0-9-]+(\.[a-z0-9-]+)+\z/)
   end
 end

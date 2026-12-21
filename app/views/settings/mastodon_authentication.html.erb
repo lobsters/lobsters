@@ -4,7 +4,7 @@
   </li>
 <% end %>
 
-<%= form_with url: "/settings/mastodon_auth", method: :get do |f| %>
+<%= form_with url: "/settings/mastodon_auth", method: :post do |f| %>
   <p>
   Enter the name or URL of your Mastodon instance (for example, mastodon.social):
   </p>

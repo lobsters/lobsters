@@ -197,7 +197,9 @@ class SettingsController < ApplicationController
 
   def mastodon_auth
     app = MastodonApp.find_or_register(params[:mastodon_instance_name])
-    if app.persisted?
+    if app.nil?
+      redirect_to "/settings/mastodon_authentication", flash: {error: "That doesn't look like a Mastodon instance name."}
+    elsif app.persisted?
       session[:mastodon_state] = SecureRandom.hex
       redirect_to app.oauth_auth_url(session[:mastodon_state]), allow_other_host: true
     else
@@ -214,6 +216,10 @@ class SettingsController < ApplicationController
     end
 
     app = MastodonApp.find_or_register(params[:instance])
+    if app.nil?
+      flash[:error] = "Invalid Mastodon instance"
+      return redirect_to settings_path
+    end
     tok, username = app.token_and_user_from_code(params[:code])
     if tok.present? && username.present?
       @user.mastodon_oauth_token = tok

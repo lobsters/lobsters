@@ -224,19 +224,5 @@ describe TopicsController do
         expect(@controller.view_assigns["topics"].map(&:headline)).not_to include(old_story)
       end
     end
-
-    describe "/top/:length/page/2/rss" do
-      before { recent_stories }
-
-      it "returns RSS feed for page 2 with 1 week length" do
-        get :top, format: "rss", params: {length: "1w", page: "2"}
-
-        expect(response).to be_successful
-        expect(response.content_type).to include("application/rss+xml")
-        expect(@controller.view_assigns["title"]).to eq("Top Stories of the Past Week")
-        expect(@controller.view_assigns["topics"].map(&:headline)).to include(recent_stories[Story::PER_PAGE + 1])
-        expect(@controller.view_assigns["topics"].map(&:headline)).not_to include(old_story)
-      end
-    end
   end
 end

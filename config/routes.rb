@@ -32,29 +32,30 @@ Rails.application.routes.draw do
     get "/rss" => "topics#index", :format => "rss"
     get "/hottest" => "topics#index", :format => "json"
 
-    get "/page/:page" => "topics#index", :format => /html|json|rss/
+    get "/page/:page" => "topics#index", :format => /html|json/
 
     get "/active" => "topics#active", :format => /html|json/
     get "/active/page/:page" => "topics#active", :format => /html|json/
     get "/newest" => "stories#newest", :format => /html|json|rss/
-    get "/newest/page/:page" => "stories#newest", :format => /html|json|rss/
+    get "/newest/page/:page" => "stories#newest", :format => /html|json/
     get "/recent" => "stories#recent"
     get "/recent/page/:page" => "stories#recent"
     get "/hidden" => "topics#hidden"
     get "/hidden/page/:page" => "topics#hidden"
 
     get "/saved" => "topics#saved", :format => /html|json|rss/
-    get "/saved/page/:page" => "topics#saved", :format => /html|json|rss/
+    get "/saved/page/:page" => "topics#saved", :format => /html|json/
     get "/upvoted/stories" => "stories#upvoted", :format => /html|json|rss/
-    get "/upvoted/stories/page/:page" => "stories#upvoted", :format => /html|json|rss/
+    get "/upvoted/stories/page/:page" => "stories#upvoted", :format => /html|json/
     get "/upvoted/comments" => "comments#upvoted", :format => /html|rss/
-    get "/upvoted/comments/page/:page" => "comments#upvoted", :format => /html|rss/
+    get "/upvoted/comments/page/:page" => "comments#upvoted"
     get "/upvoted", to: redirect("/upvoted/stories")
     get "/upvoted/page/:page", to: redirect("/upvoted/stories/page/%{page}")
 
     get "/top/rss", to: redirect("/top.rss", status: 301)
     get "/top/:length/rss", to: redirect("/top/%{length}.rss", status: 301)
-    get "/top(/:length(/page/:page))" => "topics#top", :as => "top", :format => /html|rss/
+    get "/top(/:length)" => "topics#top", :as => "top", :format => /html|rss/
+    get "/top(/:length)/page/:page" => "topics#top"
 
     get "/threads" => "comments#user_threads"
 
@@ -85,14 +86,14 @@ Rails.application.routes.draw do
       :as => "set_new_password", :via => [:get, :post]
 
     get "/t/:tag" => "topics#single_tag", :as => "tag", :constraints => {tag: Tag::TAG_FORMAT}, :format => /html|json|rss/
-    get "/t/:tag/page/:page" => "topics#single_tag", :constraints => {tag: Tag::TAG_FORMAT}, :format => /html|json|rss/
+    get "/t/:tag/page/:page" => "topics#single_tag", :constraints => {tag: Tag::TAG_FORMAT}, :format => /html|json/
     get "/t/:tag" => "topics#multi_tag", :as => "multi_tag", :format => /html|json|rss/
-    get "/t/:tag/page/:page" => "topics#multi_tag", :format => /html|json|rss/
+    get "/t/:tag/page/:page" => "topics#multi_tag", :format => /html|json/
 
     get "/domain/:domain_name(.:format)", to: redirect("/domains/%{domain_name}"), format: /html|json|rss/
     get "/domain/:domain_name/page/:page", to: redirect("/domains/%{domain_name}/page/%{page}")
     get "/domains/:domain_name(.:format)" => "stories#for_domain", :as => "domain", :format => /html|json|rss/
-    get "/domains/:domain_name/page/:page" => "stories#for_domain", :format => /html|json|rss/
+    get "/domains/:domain_name/page/:page" => "stories#for_domain", :format => /html|json/
     get "/domains/:domain_name/origins" => "origins#for_domain", :as => "domain_origins"
     get "/domains/:domain_name/:author", to: redirect("/origins/%{domain_name}/%{author}")
     get "/domain/:domain_name/:author(.:format)", to: redirect("/domains/%{domain_name}/%{author}"), format: /html|json|rss/
@@ -141,7 +142,7 @@ Rails.application.routes.draw do
         post "disown"
       end
     end
-    get "/comments/page/:page" => "comments#index", :format => /html|rss/
+    get "/comments/page/:page" => "comments#index"
 
     get "/messages/sent" => "messages#sent", :format => /html|json/
     get "/messages" => "messages#index", :format => /html|json/
@@ -167,7 +168,8 @@ Rails.application.routes.draw do
     get "/users" => "users#tree", :as => "users_tree"
     get "/~:username" => "users#show", :as => "user", :format => /html|json/
     get "/~:username/standing" => "users#standing", :as => "user_standing"
-    get "/~:user/stories(/page/:page)" => "stories#newest_by_user", :as => "newest_by_user", :format => /html|json|rss/
+    get "/~:user/stories" => "stories#newest_by_user", :as => "newest_by_user", :format => /html|json|rss/
+    get "/~:user/stories/page/:page" => "stories#newest_by_user", :format => /html|json/
     get "/~:user/threads" => "comments#user_threads", :as => "user_threads"
     get "/~:user/comments.rss" => "comments#user_comments", :as => "user_comments", :format => "rss"
 
@@ -209,7 +211,7 @@ Rails.application.routes.draw do
     post "/settings/pushover_auth" => "settings#pushover_auth"
     get "/settings/pushover_callback" => "settings#pushover_callback"
     get "/settings/mastodon_authentication" => "settings#mastodon_authentication"
-    post "/settings/mastodon_auth" => "settings#mastodon_auth"
+    get "/settings/mastodon_auth" => "settings#mastodon_auth"
     get "/settings/mastodon_callback" => "settings#mastodon_callback"
     post "/settings/mastodon_disconnect" => "settings#mastodon_disconnect"
     get "/settings/github_auth" => "settings#github_auth"

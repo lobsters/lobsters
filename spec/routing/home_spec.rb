@@ -55,7 +55,7 @@ describe "home routing" do
     end
 
     it "routes /top/1w/page/2" do
-      expect(get("/top/1w/page/2")).to route_to("topics#top", length: "1w", page: "2", format: nil)
+      expect(get("/top/1w/page/2")).to route_to("topics#top", length: "1w", page: "2", format: "html")
     end
 
     it "doesn't route junk lengths" do

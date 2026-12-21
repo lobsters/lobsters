@@ -90,6 +90,15 @@ class Topic < ApplicationRecord
       .limit(10)
   }
 
+  def self./(short_id)
+    find_by_short_id! short_id:
+  end
+
+  def self.find_by_short_id(short_id)
+    short_id = short_id.short_id if short_id.respond_to? :short_id
+    Topic.joins(:stories).where(stories: {short_id: short_id}).first
+  end
+
   def self.hotness_for(score:, tags_hotness_mod:, link_from_author:, comment_points:, created_at:)
     # take each tag's hotness modifier into effect, and give a slight bump to
     # stories submitted by the author
@@ -109,9 +118,14 @@ class Topic < ApplicationRecord
     -((order * sign) + base + (created_at.to_f / Story::HOTNESS_WINDOW)).round(7)
   end
 
-  def self.find_by_short_id(short_id)
-    short_id = short_id.short_id if short_id.respond_to? :short_id
-    Topic.joins(:stories).where(stories: {short_id: short_id}).first
+  def self.update_cached_columns
+    # do the front page first
+    Topic.order(id: :desc).limit(100).each(&:update_cached_columns)
+    Topic.find_in_batches do |group|
+      sleep 2
+      group.each(&:update_cached_columns)
+    end
+    true
   end
 
   def bust_comment_redirect_cache(*changed)

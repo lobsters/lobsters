@@ -239,6 +239,31 @@ class Story < ApplicationRecord
     find_by! short_id:
   end
 
+  # all stories with similar urls
+  def self.find_similar_by_url(url)
+    # if a previous submission was moderated, return it to block it from being
+    # submitted again
+    Story.where(normalized_url: Utils.normalize(url))
+      .where("is_deleted = ? OR is_moderated = ?", false, true)
+      .order(id: :desc)
+  end
+
+  # Recalculates the cached normalized URL for each story, should be run whenever
+  # Utils.normalize changes so that new stories can locate old similar ones correctly.
+  def self.refresh_normalized_urls!
+    Story.where.not(url: "").find_each { |s| s.update_columns normalized_url: Utils.normalize(s.url) }
+  end
+
+  def self.update_cached_columns
+    # do the front page first
+    Story.order(id: :desc).limit(100).each(&:update_cached_columns)
+    Story.find_in_batches do |group|
+      sleep 2
+      group.each(&:update_cached_columns)
+    end
+    true
+  end
+
   def accepting_comments?
     !is_gone? &&
       !previewing &&
@@ -393,21 +418,6 @@ class Story < ApplicationRecord
     end
   end
 
-  # Recalculates the cached normalized URL for each story, should be run whenever
-  # Utils.normalize changes so that new stories can locate old similar ones correctly.
-  def self.refresh_normalized_urls!
-    Story.where.not(url: "").find_each { |s| s.update_columns normalized_url: Utils.normalize(s.url) }
-  end
-
-  # all stories with similar urls
-  def self.find_similar_by_url(url)
-    # if a previous submission was moderated, return it to block it from being
-    # submitted again
-    Story.where(normalized_url: Utils.normalize(url))
-      .where("is_deleted = ? OR is_moderated = ?", false, true)
-      .order(id: :desc)
-  end
-
   def similar_stories
     return Story.none if url.blank?
 
@@ -428,13 +438,6 @@ class Story < ApplicationRecord
 
   def most_recent_similar
     similar_stories.first
-  end
-
-  def self.recalculate_all_hotnesses!
-    # do the front page first, since find_each can't take an order
-    Story.order(id: :desc).limit(100).each(&:update_cached_columns)
-    Story.find_each(&:update_cached_columns)
-    true
   end
 
   def archiveorg_url

@@ -24,6 +24,9 @@ class Message < ApplicationRecord
   validates :body, length: {within: 5..8_192}, on: :create # max from 2024-10-28 on, min changed 2026-01-12
   validates :short_id, presence: true, length: {maximum: 30}
   validates :deleted_by_author, :deleted_by_recipient, inclusion: {in: [true, false]}
+  validate on: :create do
+    errors.add(:recipient, "is a system user") if recipient&.state == "system"
+  end
   validate :hat do
     next if hat.blank?
     if author.blank? || author.wearable_hats.exclude?(hat)

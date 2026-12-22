@@ -130,6 +130,9 @@ describe SearchParser do
   end
 
   describe "user rule" do
+    it("parses usernames") { expect(sp.user).to parse("user:alice") }
+    it("parses user: with @") { expect(sp.user).to parse("user:@bob") }
+    it("doesn't parse blank user:") { expect(sp.user).to_not parse("user:") }
     it("parses with @") { expect(sp.user).to parse("@bob") }
     it("parses with ~") { expect(sp.user).to parse("~carol") }
     it("doesn't parse blank @") { expect(sp.user).to_not parse("@") }
@@ -180,6 +183,13 @@ describe SearchParser do
 
     it "parses a shortword and a term" do
       expect("my post").to parse_to [{shortword: "my"}, {term: "post"}]
+    end
+
+    it "parses users the same with user:, @, or ~" do
+      expect("user:username").to parse_to [{user: "username"}]
+      expect("user:@username").to parse_to [{user: "username"}]
+      expect("@username").to parse_to [{user: "username"}]
+      expect("~username").to parse_to [{user: "username"}]
     end
 
     it "parses submitters, dropping @ or ~" do

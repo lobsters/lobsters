@@ -33,6 +33,13 @@ RSpec.describe "search controller", type: :request do
     expect(response.body).to include("bar")
   end
 
+  it "shows how user: was parsed" do
+    get "/search", params: {q: "user:#{@hello_world_comment.user.username}", what: "comments", order: "newest"}
+
+    expect(response).to be_successful
+    expect(response.body).to include("world", "user:#{@hello_world_comment.user.username}", "Comment by:")
+  end
+
   it "doesn't allow sql injection" do
     # real query that threw a 500 in prod
     get "/search", params: {q: "tag:formalmethods tag:testing') AND EXTRACTVALUE(4050,CONCAT(0x5c,0x7170787171,(SELECT (ELT(4050=4050,1))),0x71627a6b71)) AND ('pDUW'='pDUW", what: "stories", order: "newest"}

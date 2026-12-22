@@ -176,6 +176,12 @@ describe Search do
     expect(search.results.map { it.headline.title }.sort).to eq(["term1 t2", "unique"])
   end
 
+  it "can search for stories by user, meaning the submitter" do
+    search = Search.new({q: "user:bob", what: "stories"}, nil)
+
+    expect(search.results.map { it.headline.title }.sort).to eq(["term1 t2", "unique"])
+  end
+
   it "can search for stories by tag" do
     search = Search.new({q: "term1 tag:tag1", what: "stories"}, @alice)
 
@@ -324,6 +330,12 @@ describe Search do
     search = Search.new({q: "commenter:bob", what: "comments"}, nil)
 
     expect(search.results.length).to eq(3)
+  end
+
+  it "can search for comments by user, meaning the commenter" do
+    search = Search.new({q: "user:bob", what: "comments"}, nil)
+
+    expect(search.results).to match_array(@comments.values_at(0, 3, 4))
   end
 
   it "can search for comments ordering by relevance" do

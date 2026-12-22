@@ -39,7 +39,7 @@ class SearchParser < Parslet::Parser
     ).as(:url) >> space?
   }
   # User::VALID_USERNAME
-  rule(:user) { match("[@~]") >> match("[A-Za-z0-9_\\-]").repeat(1, 24).as(:user) >> space? }
+  rule(:user) { ((str("user:") >> match("[@~]").maybe) | match("[@~]")) >> match("[A-Za-z0-9_\\-]").repeat(1, 24).as(:user) >> space? }
   rule(:negated) { str("-") >> (domain | tag | quoted | term).as(:negated) >> space? }
 
   # catchall consumes ill-structured input

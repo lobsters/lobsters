@@ -60,7 +60,7 @@ class SuggestionsController < ApplicationController
       end
       redirect_to Routes.title_path ostory
     else
-      render action: "suggest"
+      render action: "new"
     end
   end
 

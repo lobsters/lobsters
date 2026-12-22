@@ -67,7 +67,7 @@ class InboxMailbox < ApplicationMailbox
   end
 
   def user_token
-    (mail.to.find { |e| e =~ /^#{Rails.application.shortname}-/ } || "")[/-([^@]*)@/, 1]
+    (Array.new(mail.to).find { |e| e =~ /^#{Rails.application.shortname}-/ } || "")[/-([^@]*)@/, 1]
   end
 
   def sending_user

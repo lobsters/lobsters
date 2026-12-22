@@ -160,7 +160,8 @@ class User < ApplicationRecord
     length: {maximum: 16_777_215}
 
   scope :active, -> { where(banned_at: nil, deactivated_at: nil) }
-  scope :moderators, -> {
+  scope :moderators, -> { where(is_moderator: true) }
+  scope :all_time_moderators, -> {
     where("
       is_moderator = True OR
       users.id IN (select distinct moderator_user_id from moderations where token not in (?))

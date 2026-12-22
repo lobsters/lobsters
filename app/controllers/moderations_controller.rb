@@ -5,7 +5,7 @@ class ModerationsController < ApplicationController
 
   def index
     @title = "Moderation Log"
-    @moderators = ["(All)", "(Moderators)", "(Users)"] + User.moderators.map(&:username)
+    @moderators = ["(All)", "(Moderators)", "(Users)"] + User.all_time_moderators.map(&:username)
 
     @moderator = moderation_params.fetch("moderator", "(All)")
     @what = {

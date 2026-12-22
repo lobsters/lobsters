@@ -38,4 +38,42 @@ describe "messages", type: :request do
       expect(m.hat).to eq(hat)
     end
   end
+
+  context "deleted messages" do
+    let!(:message) do
+      create(
+        :message,
+        author: sender,
+        recipient: recipient,
+        subject: "private subject",
+        body: "secret body marker"
+      )
+    end
+    let!(:notification) { create(:notification, user: recipient, notifiable: message) }
+
+    it "hides a deleted message from the recipient on its URL and in /inbox/all" do
+      sign_in recipient
+
+      delete "/messages/#{message.short_id}"
+      expect(response).to redirect_to("/messages")
+      expect(message.reload.deleted_by_recipient?).to be true
+
+      get "/messages/#{message.short_id}"
+      expect(response).to redirect_to("/messages")
+      expect(flash[:error]).to eq("Could not find message.")
+
+      get "/inbox/all"
+      expect(response).to be_successful
+      expect(response.body).not_to include("secret body marker")
+      expect(response.body).not_to include("private subject")
+    end
+
+    it "still lets the author view a message deleted only by the recipient" do
+      message.update!(deleted_by_recipient: true)
+
+      get "/messages/#{message.short_id}"
+      expect(response).to be_successful
+      expect(response.body).to include("secret body marker")
+    end
+  end
 end

@@ -34,6 +34,8 @@ class InboxMailbox < ApplicationMailbox
   end
 
   def required_info
+    return bounced! if from_auto_responder?
+
     part = mail.multipart? ? mail.text_part : mail
     body = part.decoded if part && [nil, "text/plain"].include?(part.mime_type)
 
@@ -47,6 +49,21 @@ class InboxMailbox < ApplicationMailbox
       # to align with current behaviour.
       bounced!
     end
+  end
+
+  # https://www.rfc-editor.org/rfc/rfc3834#section-5
+  # https://stackoverflow.com/a/14320010
+  def from_auto_responder?
+    auto_submitted = mail["Auto-Submitted"].to_s.downcase[/[a-z-]+/]
+
+    mail["X-Autorespond"].present? ||
+      mail["X-Autoreply"].present? ||
+      %w[auto_reply bulk junk].include?(mail["Precedence"].to_s.strip.downcase) ||
+      %w[auto_reply bulk junk].include?(mail["X-Precedence"].to_s.strip.downcase) ||
+      auto_submitted.present? && auto_submitted != "no" ||
+      mail["Return-Path"]&.unparsed_value.to_s.strip == "<>" ||
+      mail["Return-Path"]&.unparsed_value.to_s.match?(/no.?reply/) ||
+      mail.mime_type == "multipart/report"
   end
 
   def user_token

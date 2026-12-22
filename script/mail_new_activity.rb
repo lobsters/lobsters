@@ -46,10 +46,7 @@ end
 
 def story_subject(story, prefix = "")
   ss = "#{prefix}#{story.title}"
-
-  story.tags.sort_by(&:tag).each do |t|
-    ss << " [#{t.tag}]"
-  end
+  ss += story.tags.sort_by(&:tag).map { |t| " [#{t.tag}]" }.join
 
   ss.quoted_printable(true)
 end
@@ -99,8 +96,8 @@ if __FILE__ == $PROGRAM_NAME
         mail.puts "Content-Type: text/plain; charset=\"utf-8\""
         mail.puts "Content-Transfer-Encoding: quoted-printable"
         mail.puts "Message-ID: <#{s.mailing_list_message_id}>"
-        mail.puts "Date: " << s.created_at.strftime("%a, %d %b %Y %H:%M:%S %z")
-        mail.puts "Subject: " << story_subject(s)
+        mail.puts "Date: #{s.created_at.strftime("%a, %d %b %Y %H:%M:%S %z")}"
+        mail.puts "Subject: #{story_subject(s)}"
         mail.puts ""
 
         body = []
@@ -170,12 +167,8 @@ if __FILE__ == $PROGRAM_NAME
       list = "#{Rails.application.shortname}-#{u.mailing_list_token}@#{Rails.application.domain}"
 
       IO.popen([{}, "/usr/sbin/sendmail", "-i", "-f", "nobody@#{domain}", u.email], "w") do |mail|
-        from = "From: \"#{c.user.username}"
-        if c.hat
-          from << " (#{c.hat.hat})"
-        end
-        from << "\" <#{c.user.username}@#{domain}>"
-        mail.puts from
+        hat = " (#{c.hat.hat})" if c.hat
+        mail.puts "From: \"#{c.user.username}#{hat}\" <#{c.user.username}@#{domain}>"
 
         mail.puts "Reply-To: #{list}"
         mail.puts "To: #{list}"
@@ -198,8 +191,8 @@ if __FILE__ == $PROGRAM_NAME
           .map { |r| "<#{r}>" }
         mail.puts "References: #{refs.join(" ")}"
 
-        mail.puts "Date: " << c.created_at.strftime("%a, %d %b %Y %H:%M:%S %z")
-        mail.puts "Subject: " << story_subject(c.story, "Re: ")
+        mail.puts "Date: #{c.created_at.strftime("%a, %d %b %Y %H:%M:%S %z")}"
+        mail.puts "Subject: #{story_subject(c.story, "Re: ")}"
         mail.puts ""
 
         body = []

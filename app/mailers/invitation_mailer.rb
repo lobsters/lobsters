@@ -4,8 +4,7 @@ class InvitationMailer < ApplicationMailer
 
     mail(
       to: invitation.email,
-      subject: "[#{Rails.application.name}] You are invited to join " <<
-               Rails.application.name
+      subject: "[#{Rails.application.name}] You are invited to join #{Rails.application.name}"
     )
   end
 end

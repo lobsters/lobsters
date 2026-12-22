@@ -77,8 +77,7 @@ class InvitationsController < ApplicationController
       @invitation_request.ip_address = request.remote_ip
 
       if @invitation_request.save
-        flash[:success] = "You have been e-mailed a confirmation to " <<
-          params[:invitation_request][:email].to_s << "."
+        flash[:success] = "You have been e-mailed a confirmation to #{params[:invitation_request][:email]}."
         redirect_to "/invitations/request"
       else
         render action: :build
@@ -106,8 +105,7 @@ class InvitationsController < ApplicationController
     i.save!
     i.send_email
     ir.destroy!
-    flash[:success] = "Successfully e-mailed invitation to " <<
-      ir.name.to_s << "."
+    flash[:success] = "Successfully e-mailed invitation to #{ir.name}."
 
     redirect_to "/invitations"
   end
@@ -123,8 +121,7 @@ class InvitationsController < ApplicationController
     end
 
     ir.destroy!
-    flash[:success] = "Successfully deleted invitation request from " <<
-      ir.name.to_s << "."
+    flash[:success] = "Successfully deleted invitation request from #{ir.name}."
 
     redirect_to "/invitations"
   end

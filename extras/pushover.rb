@@ -26,9 +26,8 @@ class Pushover
   end
 
   def self.subscription_url(params)
-    u = "https://pushover.net/subscribe/#{Rails.application.credentials.pushover.subscription_code}"
-    u << "?success=#{CGI.escape(params[:success])}"
-    u << "&failure=#{CGI.escape(params[:failure])}"
-    u
+    "https://pushover.net/subscribe/#{Rails.application.credentials.pushover.subscription_code}" \
+      "?success=#{CGI.escape(params[:success])}" \
+      "&failure=#{CGI.escape(params[:failure])}"
   end
 end

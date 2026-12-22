@@ -395,11 +395,10 @@ class User < ApplicationRecord
   end
 
   def fetched_avatar(size = 100)
-    url = "https://www.gravatar.com/avatar/" <<
-      Digest::MD5.hexdigest(email.strip.downcase) <<
+    url = "https://www.gravatar.com/avatar/#{Digest::MD5.hexdigest(email.strip.downcase)}" \
       "?r=pg&d=identicon&s=#{size}"
     if !github_username.blank? && avatar_source == AVATAR_SOURCES[:GitHub]
-      url = "https://www.github.com/" << github_username << ".png?size=#{size}"
+      url = "https://www.github.com/#{github_username}.png?size=#{size}"
     end
 
     s = Sponge.new

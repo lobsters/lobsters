@@ -1058,7 +1058,7 @@ class Story < ApplicationRecord
       params.reject! { |p|
         p.match(/^utm_(source|medium|campaign|term|content|referrer)=|^sk=|^gclid=|^fbclid=|^linkId=|^pp=|^si=|^trk=|^ref=/x)
       }
-      u = match[1] << (params.any? ? "?#{params.join("&")}" : "")
+      u = match[1] + (params.any? ? "?#{params.join("&")}" : "")
     end
 
     if (match = u.match(Utils::URL_RE))

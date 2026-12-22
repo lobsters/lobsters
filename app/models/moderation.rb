@@ -85,7 +85,7 @@ class Moderation < ApplicationRecord
         "> *#{action}*\n"
 
       if reason.present?
-        m.body << "\n" \
+        m.body += "\n" \
           "The reason given:\n" \
           "\n" \
           "> *#{reason}*\n" \
@@ -98,11 +98,11 @@ class Moderation < ApplicationRecord
       m.subject = "Your comment has been moderated"
       m.body = "Your comment on [#{comment.story.title}](" \
         "#{Routes.title_url comment.story}) has been moderated:\n" \
-        "\n" <<
-        comment.comment.split("\n").map { |l| "> #{l}" }.join("\n")
+        "\n" \
+        "#{comment.comment.split("\n").map { |l| "> #{l}" }.join("\n")}"
 
       if reason.present?
-        m.body << "\n" \
+        m.body += "\n" \
           "The reason given:\n" \
           "\n" \
           "> *#{reason}*\n"
@@ -115,7 +115,7 @@ class Moderation < ApplicationRecord
 
     return if m.recipient_user_id == m.author_user_id
 
-    m.body << "\n" \
+    m.body += "\n" \
       "*This is an automated message.*"
 
     m.save!

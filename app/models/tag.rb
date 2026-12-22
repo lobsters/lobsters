@@ -65,7 +65,7 @@ class Tag < ApplicationRecord
   end
 
   def css_class
-    "tag tag_#{tag}" << (is_media? ? " tag_is_media" : "")
+    "tag tag_#{tag}#{" tag_is_media" if is_media?}"
   end
 
   def user_can_filter?(user)

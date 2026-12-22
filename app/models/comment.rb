@@ -381,9 +381,8 @@ class Comment < ApplicationRecord
 
   def gone_text
     if is_moderated?
-      "Comment removed by moderator " <<
-        moderation.try(:moderator).try(:username).to_s << ": " <<
-        (moderation.try(:reason) || "No reason given")
+      "Comment removed by moderator #{moderation.try(:moderator).try(:username)}: " \
+        "#{moderation.try(:reason) || "No reason given"}"
     elsif user.is_banned?
       "Comment from banned user removed"
     else
@@ -464,7 +463,7 @@ class Comment < ApplicationRecord
       short_id,
       is_from_email ? "email" : nil,
       created_at.to_i
-    ].reject(&:!).join(".") << "@" << Rails.application.domain
+    ].reject(&:!).join(".") + "@#{Rails.application.domain}"
   end
 
   # all direct ancestors of this comment, oldest first

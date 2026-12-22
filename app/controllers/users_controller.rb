@@ -53,7 +53,7 @@ class UsersController < ApplicationController
     if params[:by].to_s == "karma"
       @users = User.select(*attrs).order(karma: :desc, id: :asc).to_a
       @user_count = @users.length
-      @title << " By Karma"
+      @title = "Users By Karma"
       @for = :karma
       render action: "list"
     elsif params[:moderators]

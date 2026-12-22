@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_215706) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_192646) do
   create_table "action_mailbox_inbound_emails", force: :cascade do |t|
     t.integer "status", default: 0, null: false
     t.string "message_id", null: false
@@ -97,14 +97,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_215706) do
   end
 
   create_table "domains", force: :cascade do |t|
-    t.string "domain", null: false, collation: "NOCASE"
+    t.string "domain_name", null: false, collation: "NOCASE"
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
     t.string "selector"
     t.string "replacement"
     t.integer "stories_count", default: 0, null: false
     t.string "token", null: false
-    t.index ["domain"], name: "index_domains_on_domain", unique: true
+    t.index ["domain_name"], name: "index_domains_on_domain_name", unique: true
     t.index ["token"], name: "index_domains_on_token", unique: true
   end
 

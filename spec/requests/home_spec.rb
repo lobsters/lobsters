@@ -45,7 +45,7 @@ describe "home", type: :request do
 
   describe "#index" do
     it "links a story to its domain page, or to its origin page when a rule names an author" do
-      create(:domain, domain: "medium.com",
+      create(:domain, domain_name: "medium.com",
         selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
         replacement: "medium.com/\\1")
       create(:story, url: "https://example.com/post")
@@ -60,7 +60,7 @@ describe "home", type: :request do
 
   describe "#for_origin" do
     it "lists the stories of the origin and links the domains they are from" do
-      create(:domain, domain: "foo.github.io",
+      create(:domain, domain_name: "foo.github.io",
         selector: "\\Ahttps?://foo.github.io.*\\z",
         replacement: "github.com/foo")
       story = create(:story, url: "https://foo.github.io/bar")
@@ -89,7 +89,7 @@ describe "home", type: :request do
 
     it "returns 200 for existing domains" do
       story = create(:story)
-      get "/domains/#{story.domain.domain}"
+      get "/domains/#{story.domain.domain_name}"
 
       expect(response).to be_successful
       expect(response.body).to include(story.title)

@@ -244,7 +244,7 @@ describe "merged stories", type: :request do
     get "/~#{merged_story.user.username}/stories"
     expect(titles).to eq(["Hot take"])
     expect(page.css(".merge").map(&:text)).to eq(["merged"])
-    get "/domains/#{merged_story.domain.domain}"
+    get "/domains/#{merged_story.domain.domain_name}"
     expect(titles).to eq(["Hot take", "A comonad is like tapas"])
 
     # but mostly we see only the merge target

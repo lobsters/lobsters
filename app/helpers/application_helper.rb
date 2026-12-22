@@ -28,7 +28,7 @@ module ApplicationHelper
     origin = story.origin
     return if origin.nil?
 
-    whole_domain = origin.identifier.casecmp?(story.domain.domain)
+    whole_domain = origin.identifier.casecmp?(story.domain.domain_name)
     link_to origin.identifier, whole_domain ? domain_path(story.domain) : origin_path(origin), class: "domain"
   end
 

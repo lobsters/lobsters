@@ -109,7 +109,7 @@ describe Story do
     before { create(:user, :inactive) }
 
     let!(:medium) {
-      create(:domain, domain: "medium.com",
+      create(:domain, domain_name: "medium.com",
         selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
         replacement: "medium.com/\\1")
     }
@@ -140,7 +140,7 @@ describe Story do
     end
 
     it "enforces bans when rules cross hostnames" do
-      create(:domain, domain: "alice.github.io",
+      create(:domain, domain_name: "alice.github.io",
         selector: "\\Ahttps?://alice.github.io.*\\z",
         replacement: "github.com/alice")
       create(:origin, :banned, identifier: "alice.github.io", banned_reason: "spam")
@@ -162,7 +162,7 @@ describe Story do
       "http://www10.example.org" => "example.org"
     }.each_pair do |url, host|
       story.url = url
-      expect(story.domain.domain).to eq(host)
+      expect(story.domain.domain_name).to eq(host)
       expect(story.origin.identifier).to eq(host)
     end
   end
@@ -170,9 +170,9 @@ describe Story do
   it "has domain straight out of the db, when Rails doesn't use setters" do
     s = create(:story, url: "https://example.com/foo.html")
     s = Story.find(s.id)
-    expect(s.domain.domain).to eq("example.com")
+    expect(s.domain.domain_name).to eq("example.com")
     s.url = "http://example.org"
-    expect(s.domain.domain).to eq("example.org")
+    expect(s.domain.domain_name).to eq("example.org")
     s.url = "invalid"
     expect(s.domain).to be_nil
   end
@@ -367,7 +367,7 @@ describe Story do
 
   describe "check_not_new_domain_from_new_user" do
     it "stops a new user submitting a domain's first story, but not an Origin that's part of a domain" do
-      create(:domain, domain: "medium.com",
+      create(:domain, domain_name: "medium.com",
         selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
         replacement: "medium.com/\\1")
       create(:story, url: "https://seen.example/post")
@@ -388,7 +388,7 @@ describe Story do
 
   describe "url=" do
     it "saves a new Origin with the Story, not when the URL is assigned" do
-      create(:domain, domain: "medium.com",
+      create(:domain, domain_name: "medium.com",
         selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
         replacement: "medium.com/\\1")
 

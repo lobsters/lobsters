@@ -324,7 +324,7 @@ class Story < ApplicationRecord
   def check_not_banned_origin
     return unless url.present? && new_record? && origin
 
-    if (banned = Origin.ban_of(origin.identifier, domain.domain))
+    if (banned = Origin.ban_of(origin.identifier, domain.domain_name))
       ModNote.tattle_on_story_origin!(self, "banned")
       errors.add(:url, "is from banned origin #{banned.identifier}: #{banned.banned_reason}")
     end
@@ -1032,7 +1032,7 @@ class Story < ApplicationRecord
   def set_domain_and_origin(domain_name)
     domain_name&.sub!(/\Awww\d*\.(.+?\..+)/, '\1') # remove www\d* from domain if the url is not like www10.org
     if domain_name.present?
-      self.domain = Domain.where(domain: domain_name).first_or_initialize
+      self.domain = Domain.where(domain_name:).first_or_initialize
       self.origin = Origin.find_or_initialize_by(identifier: domain.origin_identifier(url))
     else
       self.domain = nil

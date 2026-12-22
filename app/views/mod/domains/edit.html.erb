@@ -1,10 +1,10 @@
 <div id="domain_box" class="box wide">
-  <h1><%= "New domain" if @domain.new_record? %> <%= @domain.domain %></h1>
+  <h1><%= "New domain" if @domain.new_record? %> <%= @domain.domain_name %></h1>
 
   <%= form_with model: [:mod, @domain] do |f| %>
     <%= errors_for @domain %>
 
-    <%= hidden_field_tag :new_domain, @domain.domain || params[:domain_name] %>
+    <%= hidden_field_tag :new_domain, @domain.domain_name || params[:domain_name] %>
     <div class="boxline">
       <%= f.label :selector, "Origin selector" %>
       <%= f.text_field :selector, autocapitalize: :off %>
@@ -26,6 +26,6 @@
 
   <%= render "origins/ban", ban: @domain.ban %>
   <p>
-    To ban this host, <%= link_to "ban the origin #{@domain.domain}", edit_mod_origin_path(@domain.domain) %>.
+    To ban this host, <%= link_to "ban the origin #{@domain.domain_name}", edit_mod_origin_path(@domain.domain_name) %>.
   </p>
 </div>

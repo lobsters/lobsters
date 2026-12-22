@@ -141,7 +141,7 @@ class Search
       when :domain
         n_domains += 1
         return invalid("A story can't be from multiple domains at once") if n_domains > 1
-        query.joins!(story: [:domain]).where!(story: {domains: {domain: value.to_s}})
+        query.joins!(story: [:domain]).where!(story: {domains: {domain_name: value.to_s}})
       when :submitter
         n_submitters += 1
         return invalid("A story only has one submitter") if n_submitters > 1
@@ -243,7 +243,7 @@ class Search
       when :domain
         n_domains += 1
         return invalid("A story can't be from multiple domains at once") if n_domains > 1
-        query.merge!(Story.joins(:domain).where(domains: {domain: value.to_s}))
+        query.merge!(Story.joins(:domain).where(domains: {domain_name: value.to_s}))
       when :submitter, :user
         n_submitters += 1
         return invalid("A story only has one submitter") if n_submitters > 1

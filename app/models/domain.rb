@@ -7,7 +7,7 @@ class Domain < ApplicationRecord
 
   include Token
 
-  validates :domain, presence: true, length: {maximum: 255}, uniqueness: {case_sensitive: false}
+  validates :domain_name, presence: true, length: {maximum: 255}, uniqueness: {case_sensitive: false}
   validates :selector, length: {maximum: 255}
   validates :replacement, length: {maximum: 255}
   validates :stories_count, numericality: {only_integer: true, greater_than_or_equal_to: 0}, presence: true
@@ -29,8 +29,8 @@ class Domain < ApplicationRecord
     errors.add(:selector, "is an invalid Regexp: #{e.message}")
   end
 
-  def self./(domain)
-    find_by! domain:
+  def self./(domain_name)
+    find_by! domain_name:
   end
 
   def selector=(s)
@@ -46,8 +46,8 @@ class Domain < ApplicationRecord
 
   def origins
     Origin.where(id: stories.select(:origin_id))
-      .or(Origin.where(identifier: domain))
-      .or(Origin.where("identifier LIKE ? ESCAPE '!'", "#{Origin.sanitize_sql_like(domain, "!")}/%"))
+      .or(Origin.where(identifier: domain_name))
+      .or(Origin.where("identifier LIKE ? ESCAPE '!'", "#{Origin.sanitize_sql_like(domain_name, "!")}/%"))
   end
 
   def update_origins
@@ -80,7 +80,7 @@ class Domain < ApplicationRecord
       url.sub(selector_regexp, replacement)
     else
       # without a rule or a match the identifier is the bare domain (handles root + partial regexps)
-      domain
+      domain_name
     end.downcase
   end
 
@@ -95,7 +95,7 @@ class Domain < ApplicationRecord
   end
 
   def ban
-    Origin.ban_of(domain)
+    Origin.ban_of(domain_name)
   end
 
   def n_submitters
@@ -103,6 +103,6 @@ class Domain < ApplicationRecord
   end
 
   def to_param
-    domain
+    domain_name
   end
 end

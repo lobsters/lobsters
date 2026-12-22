@@ -2,7 +2,7 @@ class Mod::DomainsController < Mod::ModController
   before_action :find_or_initialize_domain, only: [:edit, :update]
 
   def create
-    @domain = Domain.new(domain: params[:new_domain])
+    @domain = Domain.new(domain_name: params[:new_domain])
     @domain.selector = domain_params[:selector]
     @domain.replacement = domain_params[:replacement]
 
@@ -36,6 +36,6 @@ class Mod::DomainsController < Mod::ModController
   end
 
   def find_or_initialize_domain
-    @domain = Domain.find_or_initialize_by(domain: params[:domain_name])
+    @domain = Domain.find_or_initialize_by(domain_name: params[:domain_name])
   end
 end

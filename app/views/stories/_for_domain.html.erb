@@ -1,9 +1,9 @@
 <%# locals: (domain:, stories:) -%>
 <p>
-  <%= domain.domain %>:
+  <%= domain.domain_name %>:
   <%= "#{number_with_delimiter domain.stories_count} story".pluralize(domain.stories_count) %> from
   <%= "#{number_with_delimiter domain.n_submitters} submitter".pluralize(domain.n_submitters) %>
-  <% if domain.origins.where.not(identifier: domain.domain).exists? %>
+  <% if domain.origins.where.not(identifier: domain.domain_name).exists? %>
     with <%= link_to "#{number_with_delimiter domain.origins.count} origins", domain_origins_path(domain) %>
   <% end %>
 

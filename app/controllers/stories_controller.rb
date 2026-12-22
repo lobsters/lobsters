@@ -97,18 +97,18 @@ class StoriesController < ApplicationController
   end
 
   def for_domain
-    @domain = Domain.find_by(domain: params[:domain_name])
+    @domain = Domain.find_by(domain_name: params[:domain_name])
 
     if @domain
-      @stories, @show_more = get_from_cache(domain: @domain.domain) do
+      @stories, @show_more = get_from_cache(domain_name: @domain.domain_name) do
         paginate @domain.stories.base(@user).not_hidden_by(@user).order(id: :desc)
       end
 
-      @title = @domain.domain
+      @title = @domain.domain_name
       @above = {partial: "for_domain", locals: {domain: @domain, stories: @stories}}
 
       @rss_link = {
-        title: "RSS 2.0 - For #{@domain.domain}",
+        title: "RSS 2.0 - For #{@domain.domain_name}",
         href: domain_url(@domain, format: :rss)
       }
     else

@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe Domain, type: :model do
   describe "origin" do
     it "takes a selector and replacement to generate an origin identifier" do
-      d = Domain.create! domain: "github.com",
+      d = Domain.create! domain_name: "github.com",
         selector: "\\Ahttps://(github.com/[^/]+).*\\z",
         replacement: "\\1"
       expect(d.find_or_create_origin("https://github.com/foo").identifier).to eq("github.com/foo")
@@ -15,7 +15,7 @@ RSpec.describe Domain, type: :model do
     end
 
     it "creates a bare-domain origin for bare and trailing slash URLs" do
-      d = Domain.create! domain: "github.com",
+      d = Domain.create! domain_name: "github.com",
         selector: "\\Ahttps://(github.com/[^/]+).*\\z",
         replacement: "\\1"
       expect(d.find_or_create_origin("https://github.com/").identifier).to eq("github.com")
@@ -23,19 +23,19 @@ RSpec.describe Domain, type: :model do
     end
 
     it "inserts start-and-end-of-line anchors to " do
-      d = Domain.new domain: "github.com",
+      d = Domain.new domain_name: "github.com",
         selector: "https://github.com" # not a working selector
       expect(d.selector).to eq("\\Ahttps://github.com\\z")
     end
 
     it "has a timeout on selector_regexp" do
-      d = Domain.new domain: "github.com",
+      d = Domain.new domain_name: "github.com",
         selector: "https://github.com"
       expect(d.selector_regexp.timeout).to be(0.1)
     end
 
     it "is invalid for invalid regexp" do
-      d = Domain.new domain: "github.com",
+      d = Domain.new domain_name: "github.com",
         selector: "\\Ahttps://(github.com/[^/]+.*\\z", # missing ) on capture
         replacement: "\\1"
       expect(d.valid?).to be(false)
@@ -59,7 +59,7 @@ RSpec.describe Domain, type: :model do
 
     it "can share an Origin between Domains" do
       github = create(:domain, :github_with_selector)
-      pages = create(:domain, domain: "foo.github.io",
+      pages = create(:domain, domain_name: "foo.github.io",
         selector: "\\Ahttps?://foo.github.io.*\\z",
         replacement: "github.com/foo")
 
@@ -73,7 +73,7 @@ RSpec.describe Domain, type: :model do
     it "attaches a Story to an Origin that another Domain made" do
       github = create(:domain, :github_with_selector)
       github.find_or_create_origin("https://github.com/foo")
-      pages = create(:domain, domain: "foo.github.io",
+      pages = create(:domain, domain_name: "foo.github.io",
         selector: "\\Ahttps?://foo.github.io.*\\z",
         replacement: "github.com/foo")
 
@@ -87,7 +87,7 @@ RSpec.describe Domain, type: :model do
   describe "origins" do
     it "lists the Origins of its stories and those named under its host" do
       github = create(:domain, :github_with_selector)
-      pages = create(:domain, domain: "foo.github.io",
+      pages = create(:domain, domain_name: "foo.github.io",
         selector: "\\Ahttps?://foo.github.io.*\\z",
         replacement: "github.com/foo")
       story = create(:story, url: "https://foo.github.io/bar")
@@ -101,7 +101,7 @@ RSpec.describe Domain, type: :model do
 
   describe "refresh_origins!" do
     let!(:domain) {
-      create(:domain, domain: "medium.com",
+      create(:domain, domain_name: "medium.com",
         selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
         replacement: "medium.com/\\1")
     }

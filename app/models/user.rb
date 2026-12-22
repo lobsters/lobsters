@@ -283,6 +283,7 @@ class User < ApplicationRecord
         "\n" \
         "*This is an automated message.*"
       msg.save!
+      NotifyMessageJob.perform_later(msg)
 
       m = Moderation.new
       m.moderator_user_id = disabler.id

@@ -24,6 +24,7 @@ class HatRequest < ApplicationRecord
       m.subject = "Your hat \"#{hat}\" has been approved"
       m.body = reason + (" " * 20) # kludge to ensure there are 20 characters
       m.save!
+      NotifyMessageJob.perform_later(m)
 
       destroy!
     end
@@ -37,6 +38,7 @@ class HatRequest < ApplicationRecord
       m.subject = "Your request for hat \"#{hat}\" has been rejected"
       m.body = reason
       m.save!
+      NotifyMessageJob.perform_later(m)
 
       destroy!
     end

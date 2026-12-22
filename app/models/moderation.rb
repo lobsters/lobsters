@@ -114,12 +114,12 @@ class Moderation < ApplicationRecord
     end
 
     return if m.recipient_user_id == m.author_user_id
-    return if m.recipient.state == "system"
 
     m.body += "\n" \
       "*This is an automated message.*"
 
     m.save!
+    NotifyMessageJob.perform_later(m)
   end
 
   protected

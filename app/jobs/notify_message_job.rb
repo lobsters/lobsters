@@ -11,6 +11,8 @@ class NotifyMessageJob < ApplicationJob
     read_at = message.notification&.read_at
     message.recipient.notifications.create(notifiable: message, read_at: read_at)
 
+    return unless message.recipient.is_active?
+
     if message.recipient.email_messages?
       EmailMessageMailer.notify(message, message.recipient).deliver_now
     end

@@ -16,19 +16,6 @@ class InboxMailbox < ApplicationMailbox
 
   private
 
-  def forcibly_convert_to_utf8(string)
-    if string.encoding == Encoding::UTF_8 && string.valid_encoding?
-      return string
-    end
-
-    string.b.encode(
-      Encoding::UTF_8,
-      invalid: :replace,
-      undef: :replace,
-      replace: "?"
-    )
-  end
-
   def parent
     return @parent if @parent
 
@@ -47,25 +34,14 @@ class InboxMailbox < ApplicationMailbox
   end
 
   def required_info
-    body = if mail.content_type.blank? # old, non-multipart message
-      mail.decoded.to_s
-    elsif /text\/plain/.match?(mail.content_type.to_s)
-      mail.body.to_s
-    elsif mail.multipart?
-      # parts[0] - multipart/alternative
-      #  parts[0].parts[0] - text/plain
-      #  parts[0].parts[1] - text/html
-      if (found = mail.parts.first.parts.select { |p| p.content_type.match(/text\/plain/i) }
-         ).any?
-        found.first.body.to_s
-      elsif (found = mail.parts.select { |p| p.content_type.match(/text\/plain/i) }).any?
-        found.first.body.to_s
-      else
-        bounced!
-      end
-    end
+    part = mail.multipart? ? mail.text_part : mail
+    body = part.decoded if part && [nil, "text/plain"].include?(part.mime_type)
 
-    @decoded = tidy(forcibly_convert_to_utf8(body))
+    # .delcoded replaces invalid bytes with U+FFFD and I'd rather bounce than debug conversion to utf8
+    body = body.to_s.dup.force_encoding(Encoding::UTF_8)
+    return bounced! if !body.valid_encoding? || body.include?("\uFFFD")
+
+    @decoded = tidy(body.gsub("\r\n", "\n"))
     if @decoded == "" || sending_user.nil? || parent.nil?
       # We could email the user about the bounce, but that doesn't seem
       # to align with current behaviour.

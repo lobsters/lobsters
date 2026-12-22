@@ -45,7 +45,7 @@ module Authenticatable
       true
     else
       if request.get?
-        session[:redirect_to] = request.original_fullpath
+        session[:redirect_to] = request.original_fullpath if request.original_fullpath.to_json.bytesize <= 1_000
       end
 
       redirect_to "/login"

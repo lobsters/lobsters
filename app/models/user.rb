@@ -428,6 +428,7 @@ class User < ApplicationRecord
       # sender has doffed, which would fail validations
       sent_messages.update_all(deleted_by_author: true)
       received_messages.update_all(deleted_by_recipient: true)
+      notifications.of_messages.delete_all
 
       invitations.unused.update_all(used_at: Time.now.utc)
       wearable_hats.where(modlog_use: true).update_all(doffed_at: Time.current)

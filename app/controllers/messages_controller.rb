@@ -159,11 +159,8 @@ class MessagesController < ApplicationController
   end
 
   def find_message
-    if (@message = Message.where(short_id: params[:message_id] || params[:id]).first)
-      if @message.author_user_id == @user.id || @message.recipient_user_id == @user.id
-        return true
-      end
-    end
+    @message = Message.inbox(@user).or(Message.outbox(@user)).find_by(short_id: params[:message_id] || params[:id])
+    return true if @message
 
     flash[:error] = "Could not find message."
     redirect_to "/messages"

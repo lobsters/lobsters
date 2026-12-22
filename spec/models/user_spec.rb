@@ -231,6 +231,17 @@ describe User do
       expect(user.email).to eq(email)
       expect(user.mod_notes.last.note).to include("held", "negative karma: -5")
     end
+
+    it "deletes received messages and their notifications" do
+      user = create(:user)
+      message = create(:message, recipient: user)
+      user.notifications.create!(notifiable: message)
+
+      user.deactivate!
+
+      expect(message.reload).to be_deleted_by_recipient
+      expect(user.notifications.reload).to be_empty
+    end
   end
 
   it "unbans a user" do

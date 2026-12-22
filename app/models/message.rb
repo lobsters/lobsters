@@ -12,7 +12,7 @@ class Message < ApplicationRecord
     optional: true
   has_one :notification,
     as: :notifiable,
-    dependent: :restrict_with_exception
+    dependent: :destroy
 
   include Token
 
@@ -48,6 +48,7 @@ class Message < ApplicationRecord
   }
 
   before_validation :assign_short_id, on: :create
+  after_save :delete_notification_of_deleted
   after_save :check_for_both_deleted
 
   def as_json(_options = {})
@@ -84,6 +85,12 @@ class Message < ApplicationRecord
     if deleted_by_author? && deleted_by_recipient?
       destroy!
     end
+  end
+
+  def delete_notification_of_deleted
+    return unless deleted_by_recipient? && saved_change_to_deleted_by_recipient?
+
+    notification&.destroy!
   end
 
   def recipient_username=(username)

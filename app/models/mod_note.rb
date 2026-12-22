@@ -201,8 +201,13 @@ class ModNote < ApplicationRecord
   # story validations run on preview, check_url_dupe, title fetching
   # and save attempts, leading to duplicate notes
   def self.create_without_dupe!(attrs)
-    latest = attrs[:user].mod_notes.last
-    return latest if latest && attrs[:moderator] == latest.moderator && attrs[:note] == latest.note
-    ModNote.create!(attrs)
+    recent = attrs[:user].mod_notes.where(created_at: 10.minutes.ago.., moderator: attrs[:moderator])
+    recent.order(id: :desc).find { |n| dedupe_key(n.note) == dedupe_key(attrs[:note]) } || ModNote.create!(attrs)
+  end
+
+  # ignore minor variations like user age ticking up a minute; keep url changes
+  # wish I'd made these proper structured data but that way lies event sourcing
+  def self.dedupe_key(note)
+    [note.lines.first, note[/^- url: .*$/]]
   end
 end

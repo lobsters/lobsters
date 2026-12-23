@@ -120,7 +120,7 @@ class Comment < ApplicationRecord
   validates :markeddown_comment, length: {maximum: 16_777_215}
   validates :comment,
     presence: {with: true, message: "cannot be empty."},
-    length: {maximum: 16_777_215}
+    length: {maximum: 65_635}
   validates :confidence, :flags, :score, presence: true
   validates :is_deleted, :is_moderated, :is_from_email, inclusion: {in: [true, false]}
   validates :last_edited_at, presence: true

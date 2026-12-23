@@ -80,6 +80,10 @@ module Lobsters
     config.mission_control.jobs.http_basic_auth_enabled = false
 
     config.exception_notifier = false           # see config/initializers/production.rb(.sample)
+
+    # actionmailer allows unlimited, unauthed upload to activestorage, this too is convention over
+    # configuration
+    config.active_storage.draw_routes = false
   end
 end
 

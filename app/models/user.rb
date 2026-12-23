@@ -134,8 +134,7 @@ class User < ApplicationRecord
     presence: true,
     uniqueness: {case_sensitive: false},
     length: {maximum: 75}
-  validates :about,
-    length: {maximum: 16_777_215}
+  validates :about, length: {maximum: 3_000}
   validates :rss_token,
     uniqueness: {case_sensitive: false},
     length: {maximum: 75}

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_192646) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_012856) do
   create_table "action_mailbox_inbound_emails", force: :cascade do |t|
     t.integer "status", default: 0, null: false
     t.string "message_id", null: false
@@ -102,7 +102,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_192646) do
     t.datetime "updated_at", precision: nil, null: false
     t.string "selector"
     t.string "replacement"
-    t.integer "stories_count", default: 0, null: false
     t.string "token", null: false
     t.index ["domain_name"], name: "index_domains_on_domain_name", unique: true
     t.index ["token"], name: "index_domains_on_token", unique: true
@@ -412,7 +411,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_192646) do
     t.string "twitter_id", limit: 20
     t.boolean "user_is_author", default: false, null: false
     t.boolean "user_is_following", default: false, null: false
-    t.bigint "domain_id"
     t.string "mastodon_id", limit: 25
     t.bigint "origin_id"
     t.datetime "last_comment_at"
@@ -420,8 +418,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_192646) do
     t.datetime "last_edited_at", null: false
     t.string "token", null: false
     t.integer "topic_id"
+    t.string "domain_name", collation: "NOCASE"
     t.index ["created_at"], name: "index_stories_on_created_at"
-    t.index ["domain_id"], name: "index_stories_on_domain_id"
+    t.index ["domain_name", "origin_id"], name: "index_stories_on_domain_name_and_origin_id"
     t.index ["id", "is_deleted"], name: "index_stories_on_id_and_is_deleted"
     t.index ["mastodon_id"], name: "index_stories_on_mastodon_id"
     t.index ["normalized_url"], name: "index_stories_on_normalized_url"
@@ -613,7 +612,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_192646) do
   add_foreign_key "read_ribbons", "users"
   add_foreign_key "saved_stories", "stories"
   add_foreign_key "saved_stories", "users"
-  add_foreign_key "stories", "domains"
   add_foreign_key "stories", "origins"
   add_foreign_key "stories", "topics"
   add_foreign_key "stories", "users"

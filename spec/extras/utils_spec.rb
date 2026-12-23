@@ -35,6 +35,32 @@ describe Utils do
     end
   end
 
+  describe ".domain_name_of" do
+    it "extracts domains from URLs, normalizing away www" do
+      {
+        "http://example.com:8000/" => "example.com",
+        "https://www.Cool.Startup.com/press-release" => "cool.startup.com",
+        "http://www3.example.com/goose" => "example.com",
+        "http://www10.org/cdrom/papers/275/" => "www10.org"
+      }.each { |url, domain_name| expect(Utils.domain_name_of(url)).to eq(domain_name) }
+    end
+
+    it "is nil without a valid domain" do
+      [
+        "",
+        " ",
+        nil,
+        "invalid",
+        "http://localhost/x",
+        "ftp://example.com/",
+        "example.com/post",
+        "https://example.com/ "
+      ].each do |url|
+        expect(Utils.domain_name_of(url)).to be_nil
+      end
+    end
+  end
+
   describe ".silence_streams" do
     it "is defined" do
       expect(Utils.methods).to include(:silence_stream)

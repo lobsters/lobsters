@@ -7,10 +7,10 @@ describe StoriesController do
 
   describe "#for_domain" do
     it "returns stories for a domain" do
-      get :for_domain, params: {domain_name: story.domain.domain_name}
+      get :for_domain, params: {domain_name: story.domain_name}
 
       expect(response).to be_successful
-      expect(@controller.view_assigns["title"]).to include(story.domain.domain_name)
+      expect(@controller.view_assigns["title"]).to include(story.domain_name)
       expect(@controller.view_assigns["stories"]).to include(story)
     end
   end

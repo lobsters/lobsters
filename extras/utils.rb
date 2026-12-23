@@ -3,6 +3,10 @@ class Utils
   # requires a . in domain because we don't want people submitting links to internal hostnames
   URL_RE = /\A(?<protocol>https?):\/\/(?<domain>(?:[^.\/?#:@\s]+\.)+[a-z-]+)(?<port>:\d+)?(?:[\/?#][\w.~:\/?#\[\]@!$&'()*+,;=%-]*)?\z/i
 
+  def self.domain_name_of(url)
+    url.to_s[URL_RE, :domain]&.downcase&.sub(/\Awww\d*\.(.+?\..+)/, '\1')
+  end
+
   # utility that works on stringlikes (for possibly invalid user input + searches)
   # If this function changes, you should run Story.refresh_normalized_urls! and Link.refresh_normalized_urls!
   def self.normalize(url)

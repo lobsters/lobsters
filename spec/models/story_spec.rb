@@ -108,11 +108,7 @@ describe Story do
   describe "check_not_banned_origin" do
     before { create(:user, :inactive) }
 
-    let!(:medium) {
-      create(:domain, domain_name: "medium.com",
-        selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
-        replacement: "medium.com/\\1")
-    }
+    let!(:medium) { create(:domain, :medium) }
 
     def url_errors(url)
       build(:story, url:).tap(&:valid?).errors[:url]
@@ -149,32 +145,29 @@ describe Story do
     end
   end
 
-  it "names its domain and origin for the host of its url" do
+  it "sets domain_name from url" do
     story = Story.new
     {
-      "http://example.com" => "example.com",
-      "https://example.com" => "example.com",
-      "http://example.com:8000" => "example.com",
       "http://example.com:8000/" => "example.com",
       "http://www3.example.com/goose" => "example.com",
       "http://flub.example.com" => "flub.example.com",
+      "https://Example.COM/Path" => "example.com",
       "http://www10.org" => "www10.org",
-      "http://www10.example.org" => "example.org"
+      "invalid" => nil
     }.each_pair do |url, host|
       story.url = url
-      expect(story.domain.domain_name).to eq(host)
-      expect(story.origin.identifier).to eq(host)
+      expect(story.domain_name).to eq(host)
     end
   end
 
-  it "has domain straight out of the db, when Rails doesn't use setters" do
+  it "has an origin straight out of the db, when Rails doesn't use setters" do
     s = create(:story, url: "https://example.com/foo.html")
     s = Story.find(s.id)
-    expect(s.domain.domain_name).to eq("example.com")
+    expect(s.origin.identifier).to eq("example.com")
     s.url = "http://example.org"
-    expect(s.domain.domain_name).to eq("example.org")
+    expect(s.origin.identifier).to eq("example.org")
     s.url = "invalid"
-    expect(s.domain).to be_nil
+    expect(s.origin).to be_nil
   end
 
   it "converts a title to a url slug properly" do
@@ -349,12 +342,12 @@ describe Story do
     expect(mod_log.action).to match(/tags from "tag1 tag2" to "tag1"/)
   end
 
-  it "doesn't log changed to derived field normalized_url" do
+  it "doesn't log changes to the derived fields normalized_url and domain" do
     mod = create(:user, :moderator)
 
     s = create(:story, url: "https://example.com/1")
 
-    s.url = "https://example.com/2"
+    s.url = "https://example.org/2"
     s.tags_was = s.tags.to_a
     s.editor = mod
     s.moderation_reason = "fixed link"
@@ -362,14 +355,12 @@ describe Story do
 
     mod_log = Moderation.last
     expect(mod_log.story_id).to eq(s.id)
-    expect(mod_log.action).to_not match(/normalize/)
+    expect(mod_log.action).to_not match(/normalize|domain/)
   end
 
   describe "check_not_new_domain_from_new_user" do
     it "stops a new user submitting a domain's first story, but not an Origin that's part of a domain" do
-      create(:domain, domain_name: "medium.com",
-        selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
-        replacement: "medium.com/\\1")
+      create(:domain, :medium)
       create(:story, url: "https://seen.example/post")
       newbie = create(:user, created_at: 1.day.ago)
 
@@ -388,9 +379,7 @@ describe Story do
 
   describe "url=" do
     it "saves a new Origin with the Story, not when the URL is assigned" do
-      create(:domain, domain_name: "medium.com",
-        selector: "\\Ahttps?://medium.com/+([^/]+).*\\z",
-        replacement: "medium.com/\\1")
+      create(:domain, :medium)
 
       story = build(:story, url: "https://medium.com/alice/post")
 

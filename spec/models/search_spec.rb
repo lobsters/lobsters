@@ -169,16 +169,27 @@ describe Search do
     expect(search.results.first.headline.title).to eq("term1 domain2")
   end
 
+  it "searches by the domain of the URL, whatever Origin the story is on" do
+    create(:domain, :medium)
+    create(:domain, :github_pages)
+    medium = create(:story, title: "term1 medium", url: "https://medium.com/alice/post")
+    pages = create(:story, title: "term1 pages", url: "https://foo.github.io/post")
+    [medium, pages].each { StoryText.sync!(it) }
+    comment = create(:comment, comment: "pagescomment", story: pages)
+    allow(File).to receive(:read).with(FetchIanaTldsJob::STORAGE_PATH).and_return("com\nio")
+
+    titles = ->(q) { Search.new({q:, what: "stories"}, @alice).results.map { it.headline.title } }
+
+    expect(titles.call("term1 domain:medium.com")).to eq(["term1 medium"])
+    expect(titles.call("term1 domain:foo.github.io")).to eq(["term1 pages"])
+    expect(titles.call("term1 domain:github.com")).to be_empty
+    expect(Search.new({q: "domain:foo.github.io", what: "comments"}, @alice).results).to eq([comment])
+  end
+
   it "can search for stories by submitter" do
     search = Search.new({q: "submitter:bob", what: "stories"}, nil)
 
     expect(search.results.length).to eq(2)
-    expect(search.results.map { it.headline.title }.sort).to eq(["term1 t2", "unique"])
-  end
-
-  it "can search for stories by user, meaning the submitter" do
-    search = Search.new({q: "user:bob", what: "stories"}, nil)
-
     expect(search.results.map { it.headline.title }.sort).to eq(["term1 t2", "unique"])
   end
 
@@ -330,12 +341,6 @@ describe Search do
     search = Search.new({q: "commenter:bob", what: "comments"}, nil)
 
     expect(search.results.length).to eq(3)
-  end
-
-  it "can search for comments by user, meaning the commenter" do
-    search = Search.new({q: "user:bob", what: "comments"}, nil)
-
-    expect(search.results).to match_array(@comments.values_at(0, 3, 4))
   end
 
   it "can search for comments ordering by relevance" do

@@ -25,6 +25,11 @@ class Origin < ApplicationRecord
     banned.find_by(identifier: identifiers.flat_map { [it, it.split("/").first] }.uniq)
   end
 
+  def self.for(url)
+    domain_name = Utils.domain_name_of(url) or return
+    find_or_initialize_by(identifier: Domain.find_by(domain_name:)&.origin_identifier(url) || domain_name)
+  end
+
   def self./(identifier)
     find_by! identifier:
   end
@@ -80,7 +85,7 @@ class Origin < ApplicationRecord
   end
 
   def domains
-    Domain.where(id: stories.select(:domain_id))
+    Domain.where(domain_name: stories.select(:domain_name))
   end
 
   def n_submitters

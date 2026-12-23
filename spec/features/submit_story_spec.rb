@@ -116,7 +116,7 @@ RSpec.feature "Submitting Stories", type: :feature do
     user.update!(created_at: 1.day.ago)
     expect {
       visit "/stories/new"
-      fill_in "URL", with: "https://#{earlier_story.domain.domain_name}/story"
+      fill_in "URL", with: "https://#{earlier_story.origin.identifier}/story"
       fill_in "Title", with: "Example Story"
       select drama.tag, from: "Tags"
       click_button "Submit"

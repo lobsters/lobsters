@@ -18,4 +18,38 @@ RSpec.describe Origin, type: :model do
     expect([origin.banned_at, origin.banned_by_user, origin.banned_reason]).to eq([nil, nil, nil])
     expect(origin.moderations.order(:id).pluck(:action, :reason)).to eq([["Banned", "spam"], ["Unbanned", "mercy"]])
   end
+
+  describe ".for" do
+    it "finds Origin by url" do
+      {
+        "http://example.com" => "example.com",
+        "https://example.com" => "example.com",
+        "http://example.com:8000" => "example.com",
+        "http://example.com:8000/" => "example.com",
+        "http://www3.example.com/goose" => "example.com",
+        "https://Blog.Example.com/post" => "blog.example.com",
+        "http://www10.org" => "www10.org",
+        "http://www10.example.org" => "example.org"
+      }.each_pair do |url, identifier|
+        expect(Origin.for(url).identifier).to eq(identifier)
+      end
+      expect(Origin.for("invalid")).to be_nil
+    end
+
+    it "finds origins for authors but not roots whether or not a domain exists" do
+      create(:domain, :github)
+
+      expect(Origin.for("https://github.com/Foo/bar").identifier).to eq("github.com/foo")
+      expect(Origin.for("https://github.com/").identifier).to eq("github.com")
+      expect(Origin.for("https://gist.github.com/foo").identifier).to eq("gist.github.com")
+    end
+
+    it "finds shared origins from rewrites" do
+      create(:domain, :github)
+      create(:domain, :github_pages)
+      from_pages = create(:story, url: "https://foo.github.io/about").origin
+
+      expect(Origin.for("https://github.com/foo/bar")).to eq(from_pages)
+    end
+  end
 end

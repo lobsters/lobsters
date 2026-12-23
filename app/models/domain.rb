@@ -3,14 +3,11 @@
 # stripped Domain down to just 'identifier', and domains that don't have identifiers don't need
 # records at all. This has caused a fair amount of code duplication and brittle code.
 class Domain < ApplicationRecord
-  has_many :stories
-
   include Token
 
   validates :domain_name, presence: true, length: {maximum: 255}, uniqueness: {case_sensitive: false}
   validates :selector, length: {maximum: 255}
   validates :replacement, length: {maximum: 255}
-  validates :stories_count, numericality: {only_integer: true, greater_than_or_equal_to: 0}, presence: true
 
   validate :valid_selector
 
@@ -44,6 +41,10 @@ class Domain < ApplicationRecord
     Regexp.new(selector, Regexp::IGNORECASE, timeout: 0.1)
   end
 
+  def stories
+    Story.where(domain_name:)
+  end
+
   def origins
     Origin.where(id: stories.select(:origin_id))
       .or(Origin.where(identifier: domain_name))
@@ -56,10 +57,11 @@ class Domain < ApplicationRecord
   end
 
   def refresh_origins!
-    affected = origins.ids.to_set
+    affected = Set.new
     stories.find_each do |story|
-      origin = find_or_create_origin(story.url)
-      next if !origin
+      origin = Origin.for(story.url)
+      next if origin.id == story.origin_id
+      next if origin.new_record? && !origin.save
 
       # update_column skips the counter_cache, so the loop below resets stories_count
       affected << story.origin_id << origin.id
@@ -75,23 +77,10 @@ class Domain < ApplicationRecord
 
   # github.com/foo -> github.com/foo
   # github.com/foo/bar -> github.com/foo
+  # github.com/ -> nil (no match)
   def origin_identifier(url)
-    if selector.present? && replacement.present? && url.match?(selector_regexp)
-      url.sub(selector_regexp, replacement)
-    else
-      # without a rule or a match the identifier is the bare domain (handles root + partial regexps)
-      domain_name
-    end.downcase
-  end
-
-  def find_or_create_origin(url)
-    origin = Origin.find_or_initialize_by(identifier: origin_identifier(url))
-    return origin if origin.persisted?
-
-    # unpersisted means invalid: raced another request, or an unusable identifier like too long
-    origin.save ? origin : Origin.find_by(identifier: origin.identifier)
-  rescue ActiveRecord::RecordNotUnique
-    Origin.find_by(identifier: origin.identifier)
+    return if selector.blank? || replacement.blank?
+    url.sub(selector_regexp, replacement).downcase if url.match?(selector_regexp)
   end
 
   def ban

@@ -1,6 +1,5 @@
 class Story < ApplicationRecord
   belongs_to :user
-  belongs_to :domain, optional: true, counter_cache: true
   belongs_to :origin, optional: true, counter_cache: true
   belongs_to :topic, optional: true
   has_many :taggings,
@@ -49,7 +48,7 @@ class Story < ApplicationRecord
     includes(:story_text, :user).preload(:topic).visible_to(user).mod_preload?(user)
   }
   scope :for_presentation, -> {
-    includes(:domain, :origin, :user, :tags, taggings: :tag).preload(:topic)
+    includes(:origin, :user, :tags, taggings: :tag).preload(:topic)
   }
   scope :mod_preload?, ->(user) {
     user.try(:is_moderator?) ? preload(:suggested_taggings, :suggested_titles) : all
@@ -324,7 +323,7 @@ class Story < ApplicationRecord
   def check_not_banned_origin
     return unless url.present? && new_record? && origin
 
-    if (banned = Origin.ban_of(origin.identifier, domain.domain_name))
+    if (banned = Origin.ban_of(origin.identifier, domain_name))
       ModNote.tattle_on_story_origin!(self, "banned")
       errors.add(:url, "is from banned origin #{banned.identifier}: #{banned.banned_reason}")
     end
@@ -689,6 +688,7 @@ class Story < ApplicationRecord
 
     all_changes = changes.merge(tag_changes)
     all_changes.delete("normalized_url")
+    all_changes.delete("domain_name")
     all_changes.delete("unavailable_at")
     all_changes.delete("last_edited_at")
 
@@ -1029,17 +1029,6 @@ class Story < ApplicationRecord
     created_at && created_at > 1.hour.ago && !subhead?
   end
 
-  def set_domain_and_origin(domain_name)
-    domain_name&.sub!(/\Awww\d*\.(.+?\..+)/, '\1') # remove www\d* from domain if the url is not like www10.org
-    if domain_name.present?
-      self.domain = Domain.where(domain_name:).first_or_initialize
-      self.origin = Origin.find_or_initialize_by(identifier: domain.origin_identifier(url))
-    else
-      self.domain = nil
-      self.origin = nil
-    end
-  end
-
   def url=(u)
     # \p{Cf} is invisible characters like BOM
     u = u.to_s.gsub(/\A[[:space:]\p{Cf}]+|[[:space:]\p{Cf}]+\z/, "")
@@ -1076,7 +1065,8 @@ class Story < ApplicationRecord
 
     # set related fields
     self.normalized_url = Utils.normalize(u)
-    set_domain_and_origin(match&.[](:domain))
+    self.domain_name = Utils.domain_name_of(u)
+    self.origin = Origin.for(u)
   end
 
   def url_is_editable_by_user?(user)

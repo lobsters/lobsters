@@ -388,6 +388,31 @@ describe Story do
       story.save!
       expect(Origin.find_by(identifier: "medium.com/alice").stories_count).to eq(1)
     end
+
+    it "uses the domain's Origin when a Domain gives an invalid identifier" do
+      create(:domain, :medium, replacement: "\\1")
+
+      story = create(:story, url: "https://medium.com/alice/post")
+
+      expect(story.reload.origin.identifier).to eq("medium.com")
+    end
+
+    it "requires an Origin for a Story with a url" do
+      story = build(:story, url: "https://example.com/post")
+      story.origin = nil
+
+      expect(story).not_to be_valid
+      expect(story.errors).to include(:origin)
+
+      expect(build(:story, url: nil, description: "text")).to be_valid
+    end
+
+    it "doesn't save a Story without its Origin when the Origin is invalid" do
+      story = build(:story, origin: build(:origin, identifier: "alice"))
+
+      expect(story).not_to be_valid
+      expect(story.errors).to include(:origin)
+    end
   end
 
   describe "#public_similar_stories" do

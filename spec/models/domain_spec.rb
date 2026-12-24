@@ -42,6 +42,19 @@ RSpec.describe Domain, type: :model do
     end
   end
 
+  describe "names_valid_origins" do
+    it "validates the resulting origin identifiers" do
+      create(:story, url: "https://medium.com/alice/post")
+      domain = build(:domain, :medium, replacement: "\\1")
+
+      expect(domain).not_to be_valid
+      expect(domain.errors[:replacement].first).to include('turns https://medium.com/alice/post into "alice"')
+
+      domain.replacement = "medium.com/\\1"
+      expect(domain).to be_valid
+    end
+  end
+
   describe "origins" do
     it "finds origins, including rewritten domains" do
       github = create(:domain, :github)

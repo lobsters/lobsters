@@ -13,6 +13,7 @@ class Origin < ApplicationRecord
   validates :stories_count, numericality: {only_integer: true, greater_than_or_equal_to: 0}, presence: true
   validates :banned_reason, length: {maximum: 200}
   validate :banned_at_and_reason_set_together
+  validate :identifier_is_url
 
   include Token
 
@@ -28,6 +29,10 @@ class Origin < ApplicationRecord
   def self.for(url)
     domain_name = Utils.domain_name_of(url) or return
     find_or_initialize_by(identifier: Domain.find_by(domain_name:)&.origin_identifier(url) || domain_name)
+  end
+
+  def self.valid_identifier?(identifier)
+    identifier.length <= 255 && "https://#{identifier}".match?(Utils::URL_RE)
   end
 
   def self./(identifier)
@@ -76,6 +81,10 @@ class Origin < ApplicationRecord
 
   def term
     domain_only? ? "Domain" : "Origin"
+  end
+
+  def identifier_is_url
+    errors.add(:identifier, "is not a valid url") unless Origin.valid_identifier?(identifier)
   end
 
   def banned_at_and_reason_set_together

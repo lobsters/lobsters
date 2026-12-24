@@ -10,6 +10,7 @@ class Domain < ApplicationRecord
   validates :replacement, length: {maximum: 255}
 
   validate :valid_selector
+  validate :names_valid_origins
 
   after_save :update_origins
 
@@ -24,6 +25,19 @@ class Domain < ApplicationRecord
     selector_regexp
   rescue RegexpError => e
     errors.add(:selector, "is an invalid Regexp: #{e.message}")
+  end
+
+  def names_valid_origins
+    return if errors.any?
+    return unless selector_changed? || replacement_changed?
+
+    stories.pluck(:url).each do |url|
+      identifier = rewrite(url)
+      next if identifier.nil? || Origin.valid_identifier?(identifier)
+
+      errors.add(:replacement, "turns #{url} into \"#{identifier}\", which is not a valid domain + path")
+      break
+    end
   end
 
   def self./(domain_name)
@@ -60,8 +74,8 @@ class Domain < ApplicationRecord
     affected = Set.new
     stories.find_each do |story|
       origin = Origin.for(story.url)
-      next if origin.id == story.origin_id
       next if origin.new_record? && !origin.save
+      next if origin.id == story.origin_id
 
       # update_column skips the counter_cache, so the loop below resets stories_count
       affected << story.origin_id << origin.id
@@ -78,9 +92,10 @@ class Domain < ApplicationRecord
   # github.com/foo -> github.com/foo
   # github.com/foo/bar -> github.com/foo
   # github.com/ -> nil (no match)
+  # github.com/foo -> nil if the replacement is a mistake like \1, "foo" isn't a valid identifier
   def origin_identifier(url)
-    return if selector.blank? || replacement.blank?
-    url.sub(selector_regexp, replacement).downcase if url.match?(selector_regexp)
+    identifier = rewrite(url)
+    identifier if identifier && Origin.valid_identifier?(identifier)
   end
 
   def ban
@@ -93,5 +108,12 @@ class Domain < ApplicationRecord
 
   def to_param
     domain_name
+  end
+
+  private
+
+  def rewrite(url)
+    return if selector.blank? || replacement.blank?
+    url.sub(selector_regexp, replacement).downcase if url.match?(selector_regexp)
   end
 end

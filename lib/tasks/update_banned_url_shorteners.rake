@@ -9,7 +9,8 @@ task update_banned_url_shorteners: :environment do
     response = URI.parse(url).open
     content = response.read
 
-    domains = content.split("\n")
+    domains, not_domains = content.split("\n").map(&:strip).compact_blank
+      .partition { "https://#{it}".match?(Utils::URL_RE) }
 
     banned_by_user = User.find_by(username: Rails.application.banned_domains_admin)
     unless banned_by_user
@@ -28,6 +29,10 @@ task update_banned_url_shorteners: :environment do
       puts "Successfully banned #{new_domains.size} new domains."
     else
       puts "No new domains to ban."
+    end
+
+    if not_domains.any?
+      Telebugs.message "update_banned_url_shorteners skipped #{not_domains.size} that aren't domains: #{not_domains.join(", ").truncate(1000)}"
     end
   rescue OpenURI::HTTPError => e
     puts "HTTP Error: #{e.message}"

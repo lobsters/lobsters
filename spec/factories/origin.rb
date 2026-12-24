@@ -1,6 +1,6 @@
 FactoryBot.define do
   factory :origin do
-    sequence(:identifier) { |n| Faker::Internet.unique.username }
+    identifier { Faker::Internet.unique.domain_name }
 
     trait(:banned) do
       banned_by_user { association(:user) }

@@ -19,6 +19,28 @@ RSpec.describe Origin, type: :model do
     expect(origin.moderations.order(:id).pluck(:action, :reason)).to eq([["Banned", "spam"], ["Unbanned", "mercy"]])
   end
 
+  it "is named for a domain + path" do
+    [
+      "example.com",
+      "github.com/alice",
+      "medium.com/@alice",
+      "github.com/search?q=x"
+    ].each do |identifier|
+      expect(build(:origin, identifier:)).to be_valid
+    end
+
+    [
+      "org",
+      "true",
+      "alice",
+      "https://example.com",
+      "lobsters:alice@example.com",
+      "github.com/search?utf8=✓"
+    ].each do |identifier|
+      expect(build(:origin, identifier:)).not_to be_valid
+    end
+  end
+
   describe ".for" do
     it "finds Origin by url" do
       {

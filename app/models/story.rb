@@ -1,6 +1,6 @@
 class Story < ApplicationRecord
   belongs_to :user
-  belongs_to :origin, optional: true, counter_cache: true
+  belongs_to :origin, optional: true, validate: true, counter_cache: true
   belongs_to :topic, optional: true
   has_many :taggings,
     autosave: true,
@@ -211,7 +211,11 @@ class Story < ApplicationRecord
       check_not_brigading
       check_not_forge
       check_not_pushcx_stream
-      errors.add(:url, "is not valid") unless url.match(Utils::URL_RE)
+      if !url.match?(Utils::URL_RE)
+        errors.add(:url, "is not valid")
+      elsif origin.nil?
+        errors.add(:origin, "is required for a story with a url")
+      end
     elsif description.to_s.strip == ""
       errors.add(:description, "must contain text if no URL posted")
     end

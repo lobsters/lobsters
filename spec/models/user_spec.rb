@@ -112,9 +112,9 @@ describe User do
   end
 
   it "has a limit on the about field" do
-    user = build(:user, about: "a" * 16_777_218)
+    user = build(:user, about: "a" * 3001)
     user.valid?
-    expect(user.errors[:about]).to eq(["is too long (maximum is 16777215 characters)"])
+    expect(user.errors[:about]).to eq(["is too long (maximum is 3000 characters)"])
   end
 
   it "has a limit on the rss token field" do

@@ -97,4 +97,18 @@ RSpec.describe Origin, type: :model do
       expect(Origin.for("https://github.com/foo/bar")).to eq(from_pages)
     end
   end
+
+  describe "defunct?" do
+    let!(:medium) { create(:domain, :medium) }
+
+    it "is not defunct when banned, which can happen pre-emptively" do
+      medium.update! selector: "\\Ahttps?://medium.com/+([^/]+)/.+\\z"
+      preemptive = create(:origin, :banned, identifier: "medium.com/carol")
+      unbanned = create(:origin, identifier: "medium.com/dave")
+
+      expect(preemptive.current_identifier).to eq("medium.com")
+      expect(preemptive).not_to be_defunct
+      expect(unbanned).to be_defunct
+    end
+  end
 end

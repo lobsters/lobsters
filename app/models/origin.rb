@@ -99,6 +99,16 @@ class Origin < ApplicationRecord
     end
   end
 
+  # if the domain selector changed, likely the identifier did,
+  # eg medium.com/@alice -> medium.com/alice
+  def current_identifier
+    Origin.for("https://#{identifier}").identifier
+  end
+
+  def defunct?
+    !banned? && stories_count.zero? && identifier != current_identifier
+  end
+
   def n_submitters
     stories.count("distinct user_id")
   end

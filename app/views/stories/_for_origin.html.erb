@@ -21,3 +21,9 @@
 </p>
 
 <%= render "origins/ban", ban: origin.ban %>
+<% if origin.defunct? %>
+  <p>
+    URLs from <%= origin.identifier %> are now part of
+    <%= link_to_if Origin.exists?(identifier: origin.current_identifier), origin.current_identifier, Routes.origin_path(origin.current_identifier) %>.
+  </p>
+<% end %>

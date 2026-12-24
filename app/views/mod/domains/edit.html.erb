@@ -20,6 +20,27 @@
       <div class="d"><p class="help"><kbd>github.com/\1</kbd></p></div>
     </div>
 
+    <% if @lapsed_bans.present? %>
+      <div class="flash-notice">
+        These bans would lapse because this Domain gives their URLs a new origin that isn't banned:
+        <ul>
+          <% @lapsed_bans.each do |origin, now| %>
+            <li>
+              <%= link_to origin.identifier, Routes.origin_path(origin) %>
+              (<%= link_to "edit", edit_mod_origin_path(origin) %>)
+              becomes
+              <%= link_to_if Origin.exists?(identifier: now), now, Routes.origin_path(now) %>
+              (<%= link_to "edit", edit_mod_origin_path(now) %>)
+            </li>
+          <% end %>
+        </ul>
+      </div>
+      <div class="boxline">
+        <%= label_tag :ignore_lapsed_bans, "Ignore lapsed bans", class: "for_checkbox" %>
+        <%= check_box_tag :ignore_lapsed_bans %>
+      </div>
+    <% end %>
+
     <div class="boxline">
       <%= f.submit 'Save' %>
       <%= f.button "Delete", formmethod: :delete if @domain.persisted? %>

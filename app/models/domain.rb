@@ -47,10 +47,13 @@ class Domain < ApplicationRecord
   end
 
   def self.for(domain_name)
+    where(domain_name: suffixes(domain_name)).order(Arel.sql("length(domain_name) desc")).first
+  end
+
+  def self.suffixes(domain_name)
     # alice.github.io -> [alice.github.io, github.io, io]
     parts = domain_name.split(".")
-    domain_names = parts.each_index.map { parts[it..].join(".") }
-    where(domain_name: domain_names).order(Arel.sql("length(domain_name) desc")).first
+    parts.each_index.map { parts[it..].join(".") }
   end
 
   def selector=(s)
@@ -114,6 +117,29 @@ class Domain < ApplicationRecord
     Origin.ban_of(domain_name)
   end
 
+  # banned Origins whose URLs this Domain, saved or not, moves to an Origin that isn't banned:
+  # {Origin => current_identifier}
+  def lapsed_bans
+    named = origins.banned
+    joined = Origin.banned.where(id: stories.select(:origin_id))
+    # github.io takes back alice.github.io's urls
+    rewriter = marked_for_destruction? ? Domain.where.not(id:).for(domain_name) : self
+
+    named.or(joined).filter_map { |origin|
+      urls = covers?(origin.domain_name) ? ["https://#{origin.identifier}"] : origin.stories.pluck(:url)
+      now = urls.filter_map { |url|
+        url_domain = Utils.domain_name_of(url)
+        next if !covers?(url_domain)
+
+        identifier = rewriter&.origin_identifier(url) || url_domain
+        identifier if !identifier.casecmp?(origin.identifier) && !Origin.ban_of(identifier, url_domain)
+      }.first
+      [origin, now] if now
+    }.to_h
+  rescue RegexpError
+    {}
+  end
+
   def to_param
     domain_name
   end
@@ -123,5 +149,11 @@ class Domain < ApplicationRecord
   def rewrite(url)
     return if selector.blank? || replacement.blank?
     url.sub(selector_regexp, replacement).downcase if url.match?(selector_regexp)
+  end
+
+  # github.io covers alice.github.io, unless there's a Domain alice.github.io
+  def covers?(name)
+    Domain.suffixes(name).include?(domain_name.downcase) &&
+      domain_name.length >= Domain.for(name)&.domain_name.to_s.length
   end
 end

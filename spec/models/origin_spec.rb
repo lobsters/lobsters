@@ -41,6 +41,15 @@ RSpec.describe Origin, type: :model do
     end
   end
 
+  describe "domain_name" do
+    it "is the identifier's domain" do
+      expect(Origin.new(identifier: "github.com/alice").domain_name).to eq("github.com")
+      expect(Origin.new(identifier: "Example.com").domain_name).to eq("example.com")
+      expect(Origin.find_or_initialize_by(identifier: "medium.com/@alice").domain_name).to eq("medium.com")
+      expect(Origin.new(identifier: "alice").domain_name).to be_nil
+    end
+  end
+
   describe ".for" do
     it "finds Origin by url" do
       {

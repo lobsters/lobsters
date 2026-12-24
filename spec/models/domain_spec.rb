@@ -56,15 +56,14 @@ RSpec.describe Domain, type: :model do
   end
 
   describe "origins" do
-    it "finds origins, including rewritten domains" do
-      github = create(:domain, :github)
-      pages = create(:domain, :github_pages)
-      story = create(:story, url: "https://foo.github.io/bar")
-      banned_unseen = create(:origin, :banned, identifier: "github.com/slopper")
-      create(:origin, identifier: "github.com.example/other")
+    it "finds the origins with its domain_name" do
+      medium = create(:domain, :medium)
+      alice = create(:story, url: "https://medium.com/alice/post").origin
+      banned_unseen = create(:origin, :banned, identifier: "medium.com/slopper")
+      create(:origin, identifier: "medium.com.example/other")
 
-      expect(pages.origins).to contain_exactly(story.origin)
-      expect(github.origins).to contain_exactly(story.origin, banned_unseen)
+      expect(medium.origins).to contain_exactly(alice, banned_unseen)
+      expect(alice.domain).to eq(medium)
     end
   end
 

@@ -1,8 +1,9 @@
-# An Origin is who published a Story: usually a whole host (example.com), but
-# sometimes only part of one (github.com/alice). The Domain model controls how
-# Origins split hosts or join across hosts (github.com/alice + # alice.github.io).
+# An Origin is who published a Story: usually a whole domain name (example.com),
+# but sometimes only part (github.com/alice). The Domain model controls how
+# Origins split and join across domain names (github.com/alice + alice.github.io).
 class Origin < ApplicationRecord
   has_many :stories
+  belongs_to :domain, primary_key: :domain_name, foreign_key: :domain_name, inverse_of: :origins, optional: true
   belongs_to :banned_by_user,
     class_name: "User",
     inverse_of: false,
@@ -37,6 +38,11 @@ class Origin < ApplicationRecord
 
   def self./(identifier)
     find_by! identifier:
+  end
+
+  def identifier=(s)
+    super
+    self.domain_name = Utils.domain_name_of("https://#{identifier}")
   end
 
   def ban_by_user_for_reason!(banner, reason)

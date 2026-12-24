@@ -26,7 +26,8 @@
 #   `mod_activies` table actually does have an index for `belongs_to :item`
 #   (ModMail's `has_one :mod_activity`).
 # - ForeignKeyChecker: StoryText#story uses `story_texts.id` in place of a
-#   foreign key. Nonstandard but intentional.
+#   foreign key. Nonstandard but intentional. Origin#domain is by domain_name
+#   and most have no Domain.
 # - PrimaryKeyTypeChecker: Keystore intentionally uses a string primary key
 #   instead of the default bigint/bigserial.
 # - ColumnPresenceChecker: Vote#reason and User#session_token intentionally
@@ -196,6 +197,9 @@ Notification:
 Origin:
   banned_by_user:
     MissingDependentDestroyChecker:
+      enabled: false
+  domain:
+    ForeignKeyChecker:
       enabled: false
   index_origins_on_identifier:
     UniqueIndexChecker:

@@ -5,6 +5,8 @@
 class Domain < ApplicationRecord
   include Token
 
+  has_many :origins, primary_key: :domain_name, foreign_key: :domain_name, inverse_of: :domain
+
   validates :domain_name, presence: true, length: {maximum: 255}, uniqueness: {case_sensitive: false}
   validates :selector, length: {maximum: 255}
   validates :replacement, length: {maximum: 255}
@@ -57,12 +59,6 @@ class Domain < ApplicationRecord
 
   def stories
     Story.where(domain_name:)
-  end
-
-  def origins
-    Origin.where(id: stories.select(:origin_id))
-      .or(Origin.where(identifier: domain_name))
-      .or(Origin.where("identifier LIKE ? ESCAPE '!'", "#{Origin.sanitize_sql_like(domain_name, "!")}/%"))
   end
 
   def update_origins

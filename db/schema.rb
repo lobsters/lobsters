@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_021852) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_162123) do
   create_table "action_mailbox_inbound_emails", force: :cascade do |t|
     t.integer "status", default: 0, null: false
     t.string "message_id", null: false
@@ -368,7 +368,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_021852) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "token", null: false
+    t.string "domain_name", collation: "NOCASE"
     t.index ["banned_by_user_id"], name: "index_origins_on_banned_by_user_id"
+    t.index ["domain_name"], name: "index_origins_on_domain_name"
     t.index ["identifier"], name: "index_origins_on_identifier", unique: true
     t.index ["token"], name: "index_origins_on_token", unique: true
   end

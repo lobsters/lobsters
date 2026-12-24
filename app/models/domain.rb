@@ -1,19 +1,19 @@
-# Originally Lobsters only tracked Domains, then later I added Origins to handle Domains with
-# multiple authors (github, medium, etc). I should've moved all the ban data over to Origin and
-# stripped Domain down to just 'identifier', and domains that don't have identifiers don't need
-# records at all. This has caused a fair amount of code duplication and brittle code.
+# A Domain splits URLs into multiple Origins (github.com -> github.com/alice)
+# or joins them (alice.github.io -> github.com/alice). Most domain names don't
+# have one and are a single Origin.
 class Domain < ApplicationRecord
   include Token
 
   has_many :origins, primary_key: :domain_name, foreign_key: :domain_name, inverse_of: :domain
 
   validates :domain_name, presence: true, length: {maximum: 255}, uniqueness: {case_sensitive: false}
-  validates :selector, length: {maximum: 255}
-  validates :replacement, length: {maximum: 255}
+  validates :selector, presence: true, length: {maximum: 255}
+  validates :replacement, presence: true, length: {maximum: 255}
 
   validate :valid_selector
   validate :names_valid_origins
 
+  after_destroy :refresh_origins!
   after_save :update_origins
 
   def valid_selector
@@ -47,10 +47,15 @@ class Domain < ApplicationRecord
   end
 
   def selector=(s)
+    super if s.blank?
     s = s.strip
     s = "\\A#{s}" unless s.starts_with?("\\A")
     s = "#{s}\\z" unless s.ends_with?("\\z")
     super
+  end
+
+  def replacement=(r)
+    super(r.to_s.strip)
   end
 
   def selector_regexp

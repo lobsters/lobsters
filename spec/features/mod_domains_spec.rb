@@ -23,14 +23,25 @@ RSpec.feature "Domains" do
       click_on "Save"
       expect(page).to have_text("Domain edited")
     end
+
+    it "deletes domains" do
+      domain = create(:domain, :medium)
+      story = create(:story, url: "https://medium.com/alice/post")
+
+      visit "/mod/domains/medium.com/edit"
+      click_on "Delete"
+
+      expect(page).to have_text("Domain deleted")
+      expect(Domain.exists?(domain.id)).to be(false)
+      expect(story.reload.origin.identifier).to eq("medium.com")
+    end
   end
 
   context "edit" do
     it "shows the ban of the domain and links to the origin to change it" do
-      domain = create(:domain, domain_name: "example.com")
       create(:origin, :banned, identifier: "example.com", banned_reason: "link shortener")
 
-      visit "/mod/domains/#{domain.domain_name}/edit"
+      visit "/mod/domains/example.com/edit"
 
       expect(page).to have_text("link shortener")
       expect(page).to have_link("ban the origin example.com", href: "/mod/origins/example.com/edit")

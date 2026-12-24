@@ -98,7 +98,6 @@ describe "home", type: :request do
       expect(get("/origins/example.com.rss")).to redirect_to("/domains/example.com.rss")
       expect(get("/origins/example.com/page/2.json")).to redirect_to("/domains/example.com/page/2.json")
     end
-
   end
 
   describe "#for_domain_name" do

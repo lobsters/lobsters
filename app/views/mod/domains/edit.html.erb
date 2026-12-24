@@ -22,6 +22,7 @@
 
     <div class="boxline">
       <%= f.submit 'Save' %>
+      <%= f.button "Delete", formmethod: :delete if @domain.persisted? %>
     </div>
   <% end %>
 
@@ -29,6 +30,6 @@
 
   <%= render "origins/ban", ban: @domain.ban %>
   <p>
-    To ban this host, <%= link_to "ban the origin #{@domain.domain_name}", edit_mod_origin_path(@domain.domain_name) %>.
+    To ban this domain name, <%= link_to "ban the origin #{@domain.domain_name}", edit_mod_origin_path(@domain.domain_name) %>.
   </p>
 </div>

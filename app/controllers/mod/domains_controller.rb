@@ -1,5 +1,5 @@
 class Mod::DomainsController < Mod::ModController
-  before_action :find_or_initialize_domain, only: [:edit, :update]
+  before_action :find_or_initialize_domain, only: [:edit, :update, :destroy]
 
   def create
     @domain = Domain.new(domain_name: params[:new_domain])
@@ -20,13 +20,18 @@ class Mod::DomainsController < Mod::ModController
   end
 
   def update
-    @domain.assign_attributes(domain_params)
-    if @domain.save
+    if @domain.update(domain_params)
       flash[:success] = "Domain edited"
       redirect_to edit_mod_domain_path(@domain)
     else
       render :edit
     end
+  end
+
+  def destroy
+    @domain.destroy!
+    flash[:success] = "Domain deleted"
+    redirect_to edit_mod_domain_path(@domain)
   end
 
   private

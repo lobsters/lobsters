@@ -275,7 +275,7 @@ Rails.application.routes.draw do
 
       # site data
       resources :comments, only: [:destroy]
-      resources :domains, param: :domain_name, only: [:create, :edit, :update]
+      resources :domains, param: :domain_name, only: [:create, :edit, :update, :destroy]
       resources :origins, param: :identifier, only: %i[edit]
       patch "/origins_ban/:identifier" => "origins_ban#update", :as => "ban_origin"
       post "/origins_ban/:identifier" => "origins_ban#create_and_ban", :as => "create_and_ban_origin"

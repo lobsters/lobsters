@@ -98,11 +98,11 @@ RSpec.describe Domain, type: :model do
       expect(Origin / "medium.com/author").not_to be_banned
     end
 
-    it "does not widen origin bans up to the root domain when removing selectors" do
+    it "does not widen origin bans up to the root domain when removing domains" do
       alice = create(:story, url: "https://medium.com/alice/aaa").origin
       alice.ban_by_user_for_reason!(create(:user), "spam")
 
-      domain.update! selector: "", replacement: ""
+      domain.destroy!
 
       expect(alice.reload).to be_banned
       expect(alice.stories_count).to eq(0)

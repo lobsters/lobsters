@@ -92,6 +92,12 @@ describe SearchParser do
     it("doesn't parse blank") { expect(sp.commenter).to_not parse("commenter:") }
   end
 
+  describe "origin rule" do
+    it("parses a domain") { expect("origin:example.com").to parse_to([{origin: "example.com"}]) }
+    it("parses a path") { expect("origin:github.com/alice").to parse_to([{origin: "github.com/alice"}]) }
+    it("parses alongside terms") { expect("origin:medium.com/@alice rust").to parse_to([{origin: "medium.com/@alice"}, {term: "rust"}]) }
+  end
+
   describe "domain rule" do
     before do
       allow(File).to receive(:read).with(FetchIanaTldsJob::STORAGE_PATH).and_return("co com net ping")

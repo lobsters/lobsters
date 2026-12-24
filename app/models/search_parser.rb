@@ -27,6 +27,7 @@ class SearchParser < Parslet::Parser
         Parslet::Atoms::Alternative.new(*FetchIanaTldsJob.tlds.sort_by { -it.length }.map { str(it) }) # Consider lengthier TLDs first because Parslet is greedy (and would match "co" before "com")
       ).as(:domain) >> space?
   }
+  rule(:origin) { str("origin:") >> match("[A-Za-z0-9\\-_.~@/]").repeat(1).as(:origin) >> space? }
   # User::VALID_USERNAME
   rule(:submitter) { str("submitter:") >> match("[@~]").repeat(0, 1) >> match("[A-Za-z0-9_\\-]").repeat(1, 24).as(:submitter) >> space? }
   # Tag::TAG_FORMAT
@@ -49,6 +50,7 @@ class SearchParser < Parslet::Parser
     space.maybe >> (
       commenter |
       domain |
+      origin |
       submitter |
       tag |
       title | # title before quoted so that doesn't consume the quotes

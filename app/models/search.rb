@@ -3,6 +3,7 @@
 #   nothing found
 #   invalid: negative w/o positive term
 #   invalid: multiple domains
+#   invalid: multiple origins
 #   invalid: unknown tag
 #   results
 
@@ -124,6 +125,7 @@ class Search
     terms = []
     n_commenters = 0
     n_domains = 0
+    n_origins = 0
     n_submitters = 0
     n_tags = 0
     tags = nil
@@ -142,6 +144,10 @@ class Search
         n_domains += 1
         return invalid("A story can't be from multiple domains at once") if n_domains > 1
         query.joins!(:story).where!(story: {domain_name: value.to_s})
+      when :origin
+        n_origins += 1
+        return invalid("A story can't be from multiple origins at once") if n_origins > 1
+        query.joins!(:story).merge!(Story.where(origin: Origin.where(identifier: value.to_s).or(Origin.where(domain_name: value.to_s))))
       when :submitter
         n_submitters += 1
         return invalid("A story only has one submitter") if n_submitters > 1
@@ -192,6 +198,7 @@ class Search
     # don't allow blank searches for all records when strip_ removes all data
     if n_commenters == 0 &&
         n_domains == 0 &&
+        n_origins == 0 &&
         n_submitters == 0 &&
         n_tags == 0 &&
         !url &&
@@ -228,6 +235,7 @@ class Search
 
     terms = []
     n_domains = 0
+    n_origins = 0
     n_submitters = 0
     n_tags = 0
     tags = nil
@@ -244,6 +252,10 @@ class Search
         n_domains += 1
         return invalid("A story can't be from multiple domains at once") if n_domains > 1
         query.merge!(Story.where(domain_name: value.to_s))
+      when :origin
+        n_origins += 1
+        return invalid("A story can't be from multiple origins at once") if n_origins > 1
+        query.merge!(Story.where(origin: Origin.where(identifier: value.to_s).or(Origin.where(domain_name: value.to_s))))
       when :submitter, :user
         n_submitters += 1
         return invalid("A story only has one submitter") if n_submitters > 1
@@ -298,6 +310,7 @@ class Search
 
     # don't allow blank searches for all records when strip_ removes all data
     if n_domains == 0 &&
+        n_origins == 0 &&
         n_submitters == 0 &&
         n_tags == 0 &&
         !url &&

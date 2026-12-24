@@ -186,6 +186,24 @@ describe Search do
     expect(Search.new({q: "domain:foo.github.io", what: "comments"}, @alice).results).to eq([comment])
   end
 
+  it "searches by origin identifier or domain, including stories joined from another domain" do
+    create(:domain, :github_pages)
+    create(:domain, :github)
+    pages = create(:story, title: "term1 pages", url: "https://foo.github.io/post")
+    repo = create(:story, title: "term1 repo", url: "https://github.com/foo")
+    other = create(:story, title: "term1 other", url: "https://github.com/bar")
+    [pages, repo, other].each { StoryText.sync!(it) }
+    comment = create(:comment, comment: "pagescomment", story: pages)
+
+    titles = ->(q) { Search.new({q:, what: "stories"}, @alice).results.map { it.headline.title } }
+
+    expect(titles.call("term1 origin:foo.github.io")).to be_empty
+    expect(titles.call("term1 origin:github.com/foo")).to match_array(["term1 pages", "term1 repo"])
+    expect(titles.call("term1 origin:github.com")).to match_array(["term1 pages", "term1 repo", "term1 other"])
+    expect(Search.new({q: "origin:github.com/foo", what: "comments"}, @alice).results).to eq([comment])
+    expect(Search.new({q: "origin:foo.github.io origin:github.com", what: "stories"}, @alice).results).to be_empty
+  end
+
   it "can search for stories by submitter" do
     search = Search.new({q: "submitter:bob", what: "stories"}, nil)
 

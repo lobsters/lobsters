@@ -8,7 +8,7 @@ class Mod::DomainsController < Mod::ModController
 
     if @domain.save
       flash[:success] = "Domain created"
-      redirect_to domain_path(@domain)
+      redirect_to edit_mod_domain_path(@domain)
     else
       render :edit
     end
@@ -23,7 +23,7 @@ class Mod::DomainsController < Mod::ModController
     @domain.assign_attributes(domain_params)
     if @domain.save
       flash[:success] = "Domain edited"
-      redirect_to domain_path(@domain)
+      redirect_to edit_mod_domain_path(@domain)
     else
       render :edit
     end

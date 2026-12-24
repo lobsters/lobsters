@@ -99,10 +99,6 @@ class Origin < ApplicationRecord
     end
   end
 
-  def domains
-    Domain.where(domain_name: stories.select(:domain_name))
-  end
-
   def n_submitters
     stories.count("distinct user_id")
   end

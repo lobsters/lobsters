@@ -28,8 +28,7 @@ module ApplicationHelper
     origin = story.origin
     return if origin.nil?
 
-    whole_domain = origin.identifier.casecmp?(story.domain_name)
-    link_to origin.identifier, whole_domain ? domain_path(story.domain_name) : origin_path(origin), class: "domain"
+    link_to origin.identifier, Routes.origin_path(origin), class: "domain"
   end
 
   def divider_tag

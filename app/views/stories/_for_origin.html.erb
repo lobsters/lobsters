@@ -1,13 +1,23 @@
 <%# locals: (origin:, stories:) -%>
+<% domain_names = origin.stories.distinct.order(:domain_name).pluck(:domain_name) %>
+<% other_domain_names = domain_names - [origin.identifier] %>
 <p>
-  <%= origin.identifier %>
-  <% if (domains = origin.domains.order(:domain_name)).any? %>
-    (part of <%= safe_join(domains.map { link_to it.domain_name, it }, ", ") %>):
+  <%= origin.identifier %><%= ":" if origin.domain_only? && other_domain_names.empty? %>
+  <% if other_domain_names.any? %>
+    (part of <%= safe_join(other_domain_names.map { link_to it, domain_path(it) }, ", ") %>):
   <% end %>
   <%= "#{number_with_delimiter origin.stories_count} story".pluralize(origin.stories_count) %> from
   <%= "#{number_with_delimiter origin.n_submitters} submitter".pluralize(origin.n_submitters) %>
+  <% if origin.domain_only? && (n = Origin.where(domain_name: origin.identifier).count) > 1 %>
+    with <%= link_to "#{number_with_delimiter n} origins", domain_origins_path(origin.identifier) %>
+  <% end %>
 
-  <%= link_to 'Edit', edit_mod_origin_path(origin) if @user&.is_moderator?  %>
+  <% if @user&.is_moderator? %>
+    <%= link_to 'Edit', edit_mod_origin_path(origin) %>
+    <% domain_names.each do |domain_name| %>
+      <%= link_to "Edit domain #{domain_name}", edit_mod_domain_path(domain_name) %>
+    <% end %>
+  <% end %>
 </p>
 
 <%= render "origins/ban", ban: origin.ban %>

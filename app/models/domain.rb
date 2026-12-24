@@ -98,10 +98,6 @@ class Domain < ApplicationRecord
     Origin.ban_of(domain_name)
   end
 
-  def n_submitters
-    stories.count("distinct user_id")
-  end
-
   def to_param
     domain_name
   end

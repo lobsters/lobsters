@@ -5,11 +5,11 @@ class StoriesController < ApplicationController
     policy.img_src :self, :data, -> { @story&.can_have_images? ? "https:" : "" }
   end
 
-  caches_page :for_domain, :for_origin, :newest, :newest_by_user, :recent, :show
+  caches_page :for_domain_name, :for_origin, :newest, :newest_by_user, :recent, :show
 
   # for rss feeds, load the user's tag filters if a token is passed
   before_action :find_user_from_rss_token, only: [:newest, :upvoted]
-  before_action only: [:for_domain, :for_origin, :newest, :newest_by_user, :recent, :upvoted] do
+  before_action only: [:for_domain_name, :for_origin, :newest, :newest_by_user, :recent, :upvoted] do
     @page = page
   end
   before_action :require_logged_in_user_or_400,
@@ -96,24 +96,10 @@ class StoriesController < ApplicationController
     render action: "index"
   end
 
-  def for_domain
-    @domain = Domain.find_by(domain_name: params[:domain_name])
+  def for_domain_name
+    @origin = Origin.find_by(identifier: params[:domain_name])
 
-    if @domain
-      @stories, @show_more = get_from_cache(domain_name: @domain.domain_name) do
-        paginate @domain.stories.base(@user).not_hidden_by(@user).order(id: :desc)
-      end
-
-      @title = @domain.domain_name
-      @above = {partial: "for_domain", locals: {domain: @domain, stories: @stories}}
-
-      @rss_link = {
-        title: "RSS 2.0 - For #{@domain.domain_name}",
-        href: domain_url(@domain, format: :rss)
-      }
-    else
-      @origin = Origin / params[:domain_name]
-
+    if @origin
       @stories, @show_more = get_from_cache(identifier: @origin.identifier) do
         paginate @origin.stories.base(@user).not_hidden_by(@user).order(id: :desc)
       end
@@ -125,6 +111,21 @@ class StoriesController < ApplicationController
         title: "RSS 2.0 - For #{@origin.identifier}",
         href: domain_url(@origin, format: :rss)
       }
+    else
+      domain_name = params[:domain_name].downcase
+      raise ActiveRecord::RecordNotFound if !Story.exists?(domain_name:) && !Domain.exists?(domain_name:)
+
+      @stories, @show_more = get_from_cache(domain_name:) do
+        paginate Story.where(domain_name:).base(@user).not_hidden_by(@user).order(id: :desc)
+      end
+
+      @title = domain_name
+      @above = {partial: "for_domain_name", locals: {domain_name:}}
+
+      @rss_link = {
+        title: "RSS 2.0 - For #{domain_name}",
+        href: domain_url(domain_name, format: :rss)
+      }
     end
 
     respond_to do |format|
@@ -135,6 +136,10 @@ class StoriesController < ApplicationController
   end
 
   def for_origin
+    if params[:identifier].exclude?("/")
+      return redirect_to action: :for_domain_name, domain_name: params[:identifier], page: params[:page], format: params[:format], status: :moved_permanently
+    end
+
     @origin = Origin.find_by!(identifier: params[:identifier])
 
     @stories, @show_more = get_from_cache(identifier: @origin.identifier) do

@@ -1,5 +1,8 @@
 <div id="domain_box" class="box wide">
   <h1><%= "New domain" if @domain.new_record? %> <%= @domain.domain_name %></h1>
+  <% if @domain.origins.exists? %>
+    <p><%= link_to "Origins of #{@domain.domain_name}", domain_origins_path(@domain) %></p>
+  <% end %>
 
   <%= form_with model: [:mod, @domain] do |f| %>
     <%= errors_for @domain %>

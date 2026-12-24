@@ -15,7 +15,7 @@ Rails.application.routes.draw do
       code: Utils::RANDOM_STR_FORMAT,
       domain_name: /([^\/]+?)(?=\.json|\.rss|$|\/)/, # match example.com but not example.com.rss
       id: Utils::RANDOM_STR_FORMAT,
-      identifier: /(.+)(?=\.json|\.rss|$|\/)/, # match github.com/user but not github.com/user.rss
+      identifier: /(.+?)(?=\.json|\.rss|$|\/)/, # match github.com/user but not github.com/user.rss
       invitation_code: Utils::RANDOM_STR_FORMAT,
       length: IntervalHelper::TIME_INTERVAL_FORMAT,
       message_id: Utils::RANDOM_STR_FORMAT,
@@ -90,15 +90,13 @@ Rails.application.routes.draw do
     get "/t/:tag" => "topics#multi_tag", :as => "multi_tag", :format => /html|json|rss/
     get "/t/:tag/page/:page" => "topics#multi_tag", :format => /html|json/
 
-    get "/domain/:domain_name(.:format)", to: redirect("/domains/%{domain_name}"), format: /html|json|rss/
     get "/domain/:domain_name/page/:page", to: redirect("/domains/%{domain_name}/page/%{page}")
-    get "/domains/:domain_name(.:format)" => "stories#for_domain", :as => "domain", :format => /html|json|rss/
-    get "/domains/:domain_name/page/:page" => "stories#for_domain", :format => /html|json/
-    get "/domains/:domain_name/origins" => "origins#for_domain", :as => "domain_origins"
-    get "/domains/:domain_name/:author", to: redirect("/origins/%{domain_name}/%{author}")
-    get "/domain/:domain_name/:author(.:format)", to: redirect("/domains/%{domain_name}/%{author}"), format: /html|json|rss/
-    get "/domain/:domain_name/:author/page/:page", to: redirect("/domains/%{domain_name}/%{author}/page/%{page}")
+    get "/domains/:domain_name(.:format)" => "stories#for_domain_name", :as => "domain", :format => /html|json|rss/
+    get "/domains/:domain_name/page/:page" => "stories#for_domain_name", :format => /html|json/
+    get "/domains/:domain_name/origins" => "origins#for_domain_name", :as => "domain_origins"
+    get "/domain/:domain_name(.:format)", to: redirect { |params, _| Routes.domain_path(params[:domain_name], format: params[:format]) }, format: /html|json|rss/
 
+    get "/origins/:identifier/page/:page" => "stories#for_origin", :format => /html|json/
     get "/origins/:identifier(.:format)" => "stories#for_origin", :as => "origin", :format => /html|json|rss/
 
     get "/search" => "search#index"

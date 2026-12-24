@@ -1,0 +1,16 @@
+<p>
+Domain <%= link_to @domain_name, domain_path(@domain_name) %> has <%= "#{number_with_delimiter @origins.size} origin".pluralize(@origins.size) %>
+<%= link_to 'Edit domain', edit_mod_domain_path(@domain_name) if @user&.is_moderator? %>
+</p>
+
+<ul>
+  <% @origins.each do |origin| %>
+    <li>
+      <%= link_to origin.identifier, Routes.origin_path(origin) %> <%= "#{origin.stories_count} story".pluralize(origin.stories_count) %>
+      <% if origin.banned? %>
+        banned
+      <% end %>
+      <%= link_to 'Edit', edit_mod_origin_path(origin) if @user&.is_moderator?  %>
+    </li>
+  <% end %>
+</ul>

@@ -5,12 +5,12 @@ describe StoriesController do
   let!(:story) { create(:story, user: user) }
   let(:mod) { create(:user, :moderator) }
 
-  describe "#for_domain" do
-    it "returns stories for a domain" do
-      get :for_domain, params: {domain_name: story.domain_name}
+  describe "#for_domain_name" do
+    it "returns stories for a domain-only origin" do
+      get :for_domain_name, params: {domain_name: story.origin.identifier}
 
       expect(response).to be_successful
-      expect(@controller.view_assigns["title"]).to include(story.domain_name)
+      expect(@controller.view_assigns["title"]).to include(story.origin.identifier)
       expect(@controller.view_assigns["stories"]).to include(story)
     end
   end

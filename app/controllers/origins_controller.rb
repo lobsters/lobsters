@@ -1,6 +1,8 @@
 class OriginsController < ApplicationController
-  def for_domain
-    @domain = Domain.find_by!(domain_name: params[:domain_name])
-    @origins = @domain.origins.order(identifier: :asc)
+  def for_domain_name
+    @domain_name = params[:domain_name].downcase
+    @origins = Origin.where(domain_name: @domain_name).order(identifier: :asc)
+    raise ActiveRecord::RecordNotFound if @origins.empty?
+    @title = "Origins of #{@domain_name}"
   end
 end

@@ -1,0 +1,12 @@
+<%# locals: (domain_name:) -%>
+<% n_stories, n_submitters = Story.where(domain_name:).pick(Arel.sql("count(*)"), Arel.sql("count(distinct user_id)")) %>
+<p>
+  <%= domain_name %>:
+  <%= "#{number_with_delimiter n_stories} story".pluralize(n_stories) %> from
+  <%= "#{number_with_delimiter n_submitters} submitter".pluralize(n_submitters) %>
+  <% if (n_origins = Origin.where(domain_name:).count) > 0 %>
+    with <%= link_to "#{number_with_delimiter n_origins} origins", domain_origins_path(domain_name) %>
+  <% end %>
+
+  <%= link_to 'Edit domain', edit_mod_domain_path(domain_name) if @user&.is_moderator? %>
+</p>

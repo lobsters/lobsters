@@ -70,9 +70,6 @@ Comment:
     UniqueIndexChecker:
       enabled: false
 Domain:
-  banned_by_user:
-    MissingDependentDestroyChecker:
-      enabled: false
   index_domains_on_domain_name:
     UniqueIndexChecker:
       enabled: false
@@ -84,9 +81,6 @@ Domain:
       enabled: false
   lower(token):
     MissingUniqueIndexChecker:
-      enabled: false
-  moderation:
-    MissingIndexChecker:
       enabled: false
 Hat:
   index_hats_on_token:

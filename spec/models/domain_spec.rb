@@ -85,6 +85,19 @@ RSpec.describe Domain, type: :model do
       expect(emptied.reload.stories_count).to eq(0)
     end
 
+    it "moves subdomains' Stories too" do
+      alice = create(:story, url: "https://alice.medium.com/aaa")
+      create(:domain, domain_name: "eng.medium.com", selector: "\\Ahttps?://eng\\.medium\\.com.*\\z", replacement: "medium.com/eng")
+      eng = create(:story, url: "https://eng.medium.com/bbb")
+
+      domain.update! selector: "\\Ahttps?://(?:medium\\.com/+@?|([^./]+)\\.medium\\.com)([^/]*).*\\z", replacement: "medium.com/\\1\\2"
+
+      expect(alice.reload.origin.identifier).to eq("medium.com/alice")
+      expect(alice.origin.stories_count).to eq(1)
+      expect((Origin / "alice.medium.com").stories_count).to eq(0)
+      expect(eng.reload.origin.identifier).to eq("medium.com/eng")
+    end
+
     it "leaves a ban and modlog on a defunct origins" do
       create(:story, url: "https://medium.com/@author/aaa")
       create(:story, url: "https://medium.com/author/bbb")

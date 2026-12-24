@@ -46,6 +46,13 @@ class Domain < ApplicationRecord
     find_by! domain_name:
   end
 
+  def self.for(domain_name)
+    # alice.github.io -> [alice.github.io, github.io, io]
+    parts = domain_name.split(".")
+    domain_names = parts.each_index.map { parts[it..].join(".") }
+    where(domain_name: domain_names).order(Arel.sql("length(domain_name) desc")).first
+  end
+
   def selector=(s)
     super if s.blank?
     s = s.strip
@@ -64,6 +71,10 @@ class Domain < ApplicationRecord
 
   def stories
     Story.where(domain_name:)
+      .or(Story.where(
+        "stories.domain_name LIKE ? ESCAPE '!'",
+        "%.#{Domain.sanitize_sql_like(domain_name, "!")}"
+      ))
   end
 
   def update_origins

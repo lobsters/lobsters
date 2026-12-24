@@ -29,7 +29,7 @@ class Origin < ApplicationRecord
 
   def self.for(url)
     domain_name = Utils.domain_name_of(url) or return
-    find_or_initialize_by(identifier: Domain.find_by(domain_name:)&.origin_identifier(url) || domain_name)
+    find_or_initialize_by(identifier: Domain.for(domain_name)&.origin_identifier(url) || domain_name)
   end
 
   def self.valid_identifier?(identifier)

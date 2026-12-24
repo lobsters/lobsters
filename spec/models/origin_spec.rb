@@ -75,6 +75,20 @@ RSpec.describe Origin, type: :model do
       expect(Origin.for("https://gist.github.com/foo").identifier).to eq("gist.github.com")
     end
 
+    it "falls back to the parent domain's Domain" do
+      create(:domain, domain_name: "github.io",
+        selector: "\\Ahttps?://([^./]+)\\.github\\.io.*\\z",
+        replacement: "github.com/\\1")
+      create(:domain, domain_name: "docs.github.io",
+        selector: "\\Ahttps?://docs\\.github\\.io/+([^/]+).*\\z",
+        replacement: "docs.github.io/\\1")
+
+      expect(Origin.for("https://Alice.github.io/blog/post").identifier).to eq("github.com/alice")
+      expect(Origin.for("https://docs.github.io/bob/post").identifier).to eq("docs.github.io/bob")
+      expect(Origin.for("https://a.b.github.io/post").identifier).to eq("a.b.github.io")
+      expect(Origin.for("https://notgithub.io/post").identifier).to eq("notgithub.io")
+    end
+
     it "finds shared origins from rewrites" do
       create(:domain, :github)
       create(:domain, :github_pages)

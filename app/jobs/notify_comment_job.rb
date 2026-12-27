@@ -49,7 +49,9 @@ class NotifyCommentJob < ApplicationJob
 
   def users_following_thread(comment)
     users_following_thread = Set.new
-    if comment.user.id != comment.story.user.id && comment.story.user_is_following
+    if comment.user.id != comment.story.user.id &&
+        comment.story.user_is_following &&
+        comment.story.user.is_active?
       users_following_thread << comment.story.user
     end
 

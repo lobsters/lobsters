@@ -185,7 +185,7 @@ class Story < ApplicationRecord
   # Dingbats, emoji, and other graphics https://www.unicode.org/charts/
   GRAPHICS_RE = /[\u{0000}-\u{001F}\u{2190}\u{2192}-\u{27BF}\u{1F000}-\u{1F9FF}]/
 
-  attr_accessor :editing_from_suggestions, :editor, :fetching_ip,
+  attr_accessor :editing_from_suggestions, :editor,
     :latest_comment_id, :moderation_reason,
     :new_user_acculturation_error, :previewing, :tags_was
 
@@ -1211,7 +1211,7 @@ class Story < ApplicationRecord
         s = Sponge.new
         s.timeout = 3
         headers = {
-          "User-agent" => "#{Rails.application.domain} for #{fetching_ip}",
+          "User-agent" => Rails.application.domain,
           "Referer" => Rails.application.domain
         }
         res = s.try_fetch(url, :get, nil, nil, headers, 3)

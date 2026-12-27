@@ -250,7 +250,6 @@ class StoriesController < ApplicationController
 
   def fetch_url_attributes
     s = Story.new
-    s.fetching_ip = request.remote_ip
     s.url = params[:fetch_url]
 
     render json: s.fetched_attributes
@@ -260,7 +259,6 @@ class StoriesController < ApplicationController
     @title = "Submit Story"
 
     @story = Story.new(user_id: @user.id)
-    @story.fetching_ip = request.remote_ip
 
     if params[:url].present?
       @story.url = params[:url]

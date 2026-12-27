@@ -224,7 +224,7 @@ class SettingsController < ApplicationController
     if tok.present? && username.present?
       @user.mastodon_oauth_token = tok
       @user.mastodon_username = username
-      @user.mastodon_instance = params[:instance]
+      @user.mastodon_instance = app.name
       @user.save!
       flash[:success] = "Linked to Mastodon user @#{username}@#{app.name}."
     else

@@ -1,5 +1,8 @@
 # https://docs.joinmastodon.org/methods/apps/
 class MastodonApp < ApplicationRecord
+  # https://github.com/mastodon/mastodon/blob/main/app/models/account.rb USERNAME_RE
+  USERNAME_FORMAT = /\A[a-z0-9_]+([.-]+[a-z0-9_]+)*\z/i
+
   validates :name, :client_id, :client_secret,
     presence: true,
     length: {maximum: 255}
@@ -90,7 +93,10 @@ class MastodonApp < ApplicationRecord
       end
       js = JSON.parse(res.body)
       if js && js["username"].present?
-        return [tok, js["username"]]
+        return [tok, js["username"]] if js["username"].to_s.match?(USERNAME_FORMAT)
+
+        errors.add :base, "#{name} gave an invalid username"
+        return
       end
     end
 

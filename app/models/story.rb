@@ -775,6 +775,23 @@ class Story < ApplicationRecord
     end
   end
 
+  # But, rest assured, this will be the sixth time we have kludged the story model to save tags
+  # properly, and we have become exceedingly efficient at it.
+  def tags=(new_tags)
+    if new_record?
+      super
+      return
+    end
+
+    # leave .tags dirty on the model so it can show on the edit form, but update the .taggings join
+    # rows so that the eventual .save will persist the changes
+    new_tags = new_tags.sort_by { |t| [t.is_media? ? 0 : 1, t.tag] }
+    taggings.reset
+    taggings.each { |t| t.mark_for_destruction if new_tags.map(&:id).exclude?(t.tag_id) }
+    (new_tags.map(&:id) - taggings.map(&:tag_id)).each { |tag_id| taggings.build(tag_id:) }
+    association(:tags).target = new_tags
+  end
+
   def save_suggested_tags_for_user!(new_tag_names_a, user)
     suggested_taggings.where(user_id: user.id).delete_all
 
@@ -811,10 +828,8 @@ class Story < ApplicationRecord
       self.editing_from_suggestions = true
       self.moderation_reason = "Automatically changed from user suggestions"
       self.tags_was = tags.to_a
-      Story.transaction do
-        self.tags = Tag.where(tag: final_tags)
-        save!
-      end
+      self.tags = Tag.where(tag: final_tags)
+      save!
     end
   end
 

@@ -185,7 +185,7 @@ class User < ApplicationRecord
   # minimum karma required to be able to offer title/tag suggestions
   MIN_KARMA_TO_SUGGEST = 10
 
-  # minimum karma required to be able to flag comments
+  # minimum karma required to be able to flag things
   MIN_KARMA_TO_FLAG = 50
 
   # minimum karma required to be able to submit new stories
@@ -333,7 +333,7 @@ class User < ApplicationRecord
         # user can unvote
         return true
       end
-    elsif obj.is_a?(Comment) && obj.is_flaggable?(self)
+    elsif obj.is_flaggable?(self)
       return karma >= MIN_KARMA_TO_FLAG
     end
 

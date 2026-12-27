@@ -316,7 +316,7 @@ class CommentsController < ApplicationController
         @user&.touch(:last_read_newest_comment)
 
         last_read_marker_shown = @comments.any? { |comment| @last_read_timestamp&.after?(comment.created_at) }
-        unless last_read_marker_shown
+        if @user && !last_read_marker_shown
           @next_page_params = {last_read_timestamp: @last_read_timestamp.to_i}
         end
 

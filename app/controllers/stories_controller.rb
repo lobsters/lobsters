@@ -47,7 +47,7 @@ class StoriesController < ApplicationController
     @user&.touch(:last_read_newest_story)
 
     last_read_marker_shown = @stories.any? { |story| @last_read_timestamp&.after?(story.created_at) }
-    unless last_read_marker_shown
+    if @user && !last_read_marker_shown
       @next_page_params = {last_read_timestamp: @last_read_timestamp.to_i}
     end
 

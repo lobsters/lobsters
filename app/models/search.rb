@@ -13,11 +13,10 @@ class Search
 
   # takes untrusted params from controller, so sanitize
   def initialize params, user
-    @q = params[:q]
-    @parse_tree = if params[:q].present?
-      SearchParser.new.parse(params[:q])
-    else
-      []
+    @parse_tree = []
+    if params[:q].present?
+      @q = params[:q][0...200]
+      @parse_tree = SearchParser.new.parse(@q)
     end
 
     @what = if %w[stories comments].include? params[:what]

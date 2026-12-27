@@ -19,7 +19,13 @@ class ApplicationController < ActionController::Base
   ANUBIS_COOKIE_PREFIX = "techaro.lol-anubis"
 
   def self.caches_page(*actions)
-    super(*actions, if: proc { @user.blank? && cookies[TAG_FILTER_COOKIE].blank? && clear_session_cookie? })
+    super(*actions, if: proc {
+      @user.blank? &&
+        cookies[TAG_FILTER_COOKIE].blank? &&
+        clear_session_cookie? &&
+        request.query_parameters.empty? &&
+        request.request_parameters.empty?
+    })
   end
 
   rescue_from ActionController::UnpermittedParameters do

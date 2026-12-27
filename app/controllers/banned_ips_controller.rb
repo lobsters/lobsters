@@ -1,5 +1,5 @@
 class BannedIpsController < ApplicationController
-  caches_page :index, if: -> { params[:ip].blank? }
+  caches_page :index
 
   def index
     dir = Rails.env.production? ? "/etc/iptables" : "fixtures/iptables"

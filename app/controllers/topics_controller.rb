@@ -62,15 +62,8 @@ class TopicsController < ApplicationController
         render action: "index"
       }
       format.rss {
-        if @user
-          @title = "Private feed for #{@user.username}"
-          render action: "index", layout: false
-        else
-          content = Rails.cache.fetch("rss", expires_in: (60 * 2)) {
-            render_to_string action: "index", layout: false
-          }
-          render plain: content, layout: false
-        end
+        @title = "Private feed for #{@user.username}" if @user
+        render action: "index", layout: false
       }
       format.json { render json: @topics }
     end

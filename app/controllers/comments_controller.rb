@@ -323,15 +323,8 @@ class CommentsController < ApplicationController
         render action: "index"
       }
       format.rss {
-        if @user
-          @title = "Private comments feed for #{@user.username}"
-          render action: "index", layout: false
-        else
-          content = Rails.cache.fetch("comments.rss", expires_in: (60 * 2)) {
-            render_to_string action: "index", layout: false
-          }
-          render plain: content, layout: false
-        end
+        @title = "Private comments feed for #{@user.username}" if @user
+        render action: "index", layout: false
       }
     end
   end

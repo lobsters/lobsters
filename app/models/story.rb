@@ -173,6 +173,9 @@ class Story < ApplicationRecord
   # users needed to make story suggestions go live
   SUGGESTION_QUORUM = 2
 
+  # also maxItems in user.js
+  MAX_TAGS = 10
+
   # stories on a page of a list
   PER_PAGE = 25
 
@@ -560,6 +563,10 @@ class Story < ApplicationRecord
         "tag.  If no tags apply to your content, it probably doesn't " \
         "belong here.")
     end
+
+    if tags.size > MAX_TAGS
+      errors.add(:base, "Must have at most #{MAX_TAGS} tags, pick the most specific.")
+    end
   end
 
   def comments_anchor
@@ -821,7 +828,7 @@ class Story < ApplicationRecord
       end
     end
 
-    if final_tags.any? && (final_tags.sort != tags.map(&:tag).sort)
+    if final_tags.size.between?(1, MAX_TAGS) && (final_tags.sort != tags.map(&:tag).sort)
       # Rails.logger.info "[s#{id}] promoting suggested tags " \
       #  "#{final_tags.inspect} instead of #{tags.map(&:tag).inspect}"
       self.editor = nil

@@ -267,6 +267,7 @@ class User < ApplicationRecord
 
   def disable_invite_by_user_for_reason!(disabler, reason)
     User.transaction do
+      invitations.unused.update_all(used_at: Time.now.utc)
       self.disabled_invite_at = Time.current
       self.disabled_invite_by_user_id = disabler.id
       self.disabled_invite_reason = reason

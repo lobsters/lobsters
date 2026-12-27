@@ -632,7 +632,7 @@ class Story < ApplicationRecord
   end
 
   def disownable_by_user?(user)
-    !new_record? && user&.id == user_id && created_at < DELETEABLE_DAYS.days.ago
+    !new_record? && user&.id == user_id && !is_gone? && created_at < DELETEABLE_DAYS.days.ago
   end
 
   def is_flaggable?(user)

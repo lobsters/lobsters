@@ -1,7 +1,7 @@
 class Diffbot
   # see README.md on setting up credentials
 
-  DIFFBOT_API_URL = "http://api.diffbot.com/v3/article".freeze
+  DIFFBOT_API_URL = "https://api.diffbot.com/v3/article".freeze
   TIMEOUT = 45
 
   def self.get_story_text(url)

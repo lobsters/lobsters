@@ -5,6 +5,8 @@ require "ipaddr"
 
 class BadIPsError < StandardError; end
 
+class BadPortError < StandardError; end
+
 class DNSError < StandardError; end
 
 class NoIPsError < StandardError; end
@@ -80,9 +82,12 @@ class Sponge
     "ff00::/8"
   ].freeze
 
+  PORTS = {"http" => 80, "https" => 443}.freeze
+
   OTHER_PEOPLES_PROBLEMS = [
     # ours
     BadIPsError,
+    BadPortError,
     DNSError,
     NoIPsError,
     TooManyRedirects,
@@ -143,6 +148,11 @@ class Sponge
     raise TooManyRedirects.new("http redirection too deep") if limit <= 0
 
     uri = URI.parse(url)
+
+    # security: do not connect to arbitrary user-submitted ports
+    if uri.port != PORTS[uri.scheme]
+      raise BadPortError.new("refusing to talk to #{uri.scheme} port #{uri.port}")
+    end
 
     # we'll manually resolve the ip so we can verify it's not local
     ip = nil

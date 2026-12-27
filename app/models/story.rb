@@ -1078,11 +1078,9 @@ class Story < ApplicationRecord
 
     if (match = u.match(Utils::URL_RE))
       # remove well-known port for http and https if present
-      @url_port = match[:port]
       if match[:protocol] == "http" && match[:port] == ":80" ||
           match[:protocol] == "https" && match[:port] == ":443"
         u = u[0...match.begin(3)] + u[match.end(3)..]
-        @url_port = nil
       end
     end
 
@@ -1223,9 +1221,6 @@ class Story < ApplicationRecord
       url: url,
       title: ""
     }
-
-    # security: do not connect to arbitrary user-submitted ports
-    return @fetched_attributes if @url_port
 
     begin
       # if we haven't had a test inject a response into us

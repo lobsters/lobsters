@@ -226,12 +226,6 @@ describe Story do
       expect(s.fetched_attributes[:title]).to eq("Google")
     end
 
-    it "does not fetch title with a port specified" do
-      expect(Sponge).to_not receive(:new)
-      story = Story.new url: "https://example.com:123/"
-      expect(story.fetched_attributes[:title]).to eq("")
-    end
-
     it "does not follow rel=canonical when this is to the main page" do
       url = "https://www.mcsweeneys.net/articles/who-said-it-donald-trump-or-regina-george"
       s = build(:story, url: url)

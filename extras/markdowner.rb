@@ -3,7 +3,6 @@ require "commonmarker"
 class Markdowner
   COMMONMARKER_OPTIONS = {
     extension: {
-      tagfilter: true,
       autolink: true,
       strikethrough: true,
       header_ids: nil,

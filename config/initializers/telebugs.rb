@@ -44,6 +44,7 @@ module Telebugs
     config.transport.transport_class = LogReportingFailures
     config.breadcrumbs_logger = [:active_support_logger, :http_logger]
     config.data_collection = Sentry::DataCollection.new # request headers and IP
+    config.propagate_traces = false # Sponge fetches from external sites
   end
 end
 

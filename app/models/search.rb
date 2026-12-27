@@ -175,7 +175,7 @@ class Search
       when :negated
         # TODO
       when :quoted
-        terms.append '"' + strip_operators(value.pluck(:term).join(" ")) + '"'
+        terms.append '"' + strip_operators(value.map { |term| term.values }.join(" ")) + '"'
       # no 'when' for stopword or shortword, they're not searchable
       when :term, :catchall
         val = strip_short_terms(strip_operators(value))
@@ -279,7 +279,7 @@ class Search
       when :negated
         # TODO
       when :quoted
-        terms.append '"' + strip_operators(value.pluck(:term).join(" ")) + '"'
+        terms.append '"' + strip_operators(value.map { |term| term.values }.join(" ")) + '"'
       # no 'when' for stopword or shortword, they're not searchable
       when :term, :catchall
         val = strip_short_terms(strip_operators(value))

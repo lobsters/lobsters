@@ -13,10 +13,6 @@ class Mod::StoriesController < Mod::ModController
 
   def edit
     @title = "Edit Story"
-
-    if @story.subhead?
-      User.update_counters @story.user_id, karma: (@story.votes.count * -2)
-    end
   end
 
   def update

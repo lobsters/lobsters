@@ -732,6 +732,10 @@ class Story < ApplicationRecord
     m.reason = moderation_reason
     m.save!
 
+    deleting = is_deleted_changed?(to: true)
+    merging = topic_id_changed? && subhead? && Topic.exists?(id: topic_id_was, headline_id: id)
+    User.update_counters user_id, karma: (votes.count * -2) if deleting || merging
+
     self.is_moderated = true
   end
 

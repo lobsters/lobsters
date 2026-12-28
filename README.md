@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > **This is a fork that contains LLM-produced code.**
-> It includes security and bug fixes with their specs, `script/setup-ubuntu`, and this notice, which were written by an LLM (Anthropic's Claude).
+> It includes security and bug fixes with their specs, `script/setup-ubuntu`, `script/submit_story.rb`, and this notice, which were written by an LLM (Anthropic's Claude).
 > The commits are marked with a `Co-Authored-By: Claude` trailer; list them with `git log --grep="Co-Authored-By: Claude"`.
 >
 > The upstream project, [lobsters/lobsters](https://github.com/lobsters/lobsters), [does not accept LLM-written code](/CONTRIBUTING.md#getting-oriented),
@@ -150,6 +150,17 @@ Setup:
 
 If everything worked, you should have a running instance now.
 
+
+#### Submitting stories from a script
+
+`script/submit_story.rb` submits a story as an existing user, following the same rules as the web form.
+It prints the new story's URL, or prints why the story was rejected and exits with status 1.
+Run it on the server with `RAILS_ENV=production`; there's no remote API.
+
+```sh
+lobsters$ script/submit_story.rb --user alice --tags ruby,rails --url https://example.com/post
+lobsters$ script/submit_story.rb --help
+```
 
 #### Administration
 

@@ -180,7 +180,7 @@ class LoginController < ApplicationController
     end
 
     if @reset_user && !@reset_user.is_banned? && @reset_user.state != "held"
-      if params[:password].present?
+      if request.post? && params[:password].present?
         @reset_user.password = params[:password]
         @reset_user.password_confirmation = params[:password_confirmation]
         @reset_user.password_reset_token = nil

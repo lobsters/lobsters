@@ -222,7 +222,7 @@ class LoginController < ApplicationController
   def twofa
     @title = "Login - Two Factor Authentication"
     if !find_twofa_user
-      reset_session
+      session.delete(:twofa_u)
       redirect_to "/login"
     end
   end

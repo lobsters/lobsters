@@ -12,6 +12,10 @@ class InboxMailbox < ApplicationMailbox
 
     # If we fail to parse the comment, just throw an exception.
     c.save!
+
+    # same as CommentsController#create
+    c.parent_comment&.update_column(:last_reply_at, Time.current)
+    NotifyCommentJob.perform_later(c)
   end
 
   private

@@ -1,6 +1,14 @@
 require "rails_helper"
 
 describe ApplicationHelper do
+  describe "errors_for" do
+    it "escapes messages" do
+      story = Story.new
+      story.errors.add(:base, "<script>alert(1)</script>")
+      expect(helper.errors_for(story)).to include("<li>&lt;script&gt;alert(1)&lt;/script&gt;</li>")
+    end
+  end
+
   describe "excerpt_fragment_around_link" do
     it "strips HTML tags besides the link" do
       comment = create(:comment, comment: "I **love** [example](https://example.com) so much")

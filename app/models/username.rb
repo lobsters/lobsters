@@ -20,7 +20,7 @@ class Username < ApplicationRecord
       else
         Moderation.create!({
           is_from_suggestions: false,
-          moderator_user_id: by,
+          moderator_user_id: by.id,
           user: user,
           action: "changed username from \"#{from}\" to \"#{to}\"",
           reason: reason,

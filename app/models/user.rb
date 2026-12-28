@@ -386,6 +386,7 @@ class User < ApplicationRecord
 
   def expire_avatar!
     expired = 0
+    return expired unless Dir.exist?(AvatarsController::CACHE_DIR) # created when the first avatar is cached
 
     Dir.entries(AvatarsController::CACHE_DIR).select { |f|
       f.match(/\A#{username}-(\d+)\.png\z/)

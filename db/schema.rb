@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_173824) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_000000) do
   create_table "action_mailbox_inbound_emails", force: :cascade do |t|
     t.integer "status", default: 0, null: false
     t.string "message_id", null: false
@@ -568,7 +568,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_173824) do
     t.datetime "updated_at", precision: nil, null: false
     t.index ["comment_id"], name: "index_votes_on_comment_id"
     t.index ["story_id"], name: "votes_story_id_fk"
+    t.index ["user_id", "comment_id"], name: "index_votes_on_user_id_and_comment_id_unique", unique: true, where: "comment_id IS NOT NULL"
     t.index ["user_id", "comment_id"], name: "user_id_comment_id"
+    t.index ["user_id", "story_id"], name: "index_votes_on_user_id_and_story_id_unique", unique: true, where: "comment_id IS NULL"
     t.index ["user_id", "story_id"], name: "user_id_story_id"
   end
 

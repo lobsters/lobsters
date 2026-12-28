@@ -116,6 +116,13 @@ class Vote < ApplicationRecord
   end
 
   def self.on(vote:, user:, story: nil, comment: nil, reason: nil, update_counters: true)
+    changed = transaction { record_vote(vote:, user:, story:, comment:, reason:, update_counters:) }
+    (comment || story).update_score_and_recalculate! if changed && update_counters
+  end
+
+  # Returns whether the vote changed. Must run in a transaction: SQLite's are 'immediate', so
+  # simultaneous requests can't both see that there's no vote yet and then both count one.
+  def self.record_vote(vote:, user:, story:, comment:, reason:, update_counters:)
     new_vote = vote
     story_id = comment ? comment.story_id : story.id
     v = Vote.where(user_id: user.id, story_id: story_id,
@@ -124,7 +131,7 @@ class Vote < ApplicationRecord
     v.user = user
     v.story = comment ? comment.story : story
 
-    return if !v.new_record? && v.vote == new_vote # done if there's no change
+    return false if !v.new_record? && v.vote == new_vote # done if there's no change
 
     # score deltas when flags no longer affect scores
     # no vote  -> 1      1
@@ -154,9 +161,12 @@ class Vote < ApplicationRecord
       if v.user_id != t.user_id
         User.update_counters t.user_id, karma: score_delta
       end
-      t.update_score_and_recalculate!
     end
+
+    true
   end
+
+  private_class_method :record_vote
 
   def validate_flagger_hasnt_replied
     if vote == -1 && comment_id && Comment.where(user_id: user_id, parent_comment_id: comment_id).exists?

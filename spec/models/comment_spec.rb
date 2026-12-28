@@ -160,6 +160,22 @@ describe Comment do
     }.to change { author.reload.karma }.by(-4)
   end
 
+  describe "undelete_for_user" do
+    let(:comment) { create(:comment, is_deleted: true, updated_at: 1.day.ago) }
+
+    it "undeletes without touching updated_at" do
+      expect { comment.undelete_for_user(comment.user) }.to_not change { comment.reload.updated_at }
+      expect(comment.is_deleted).to be(false)
+    end
+
+    it "never turns off timestamps for other comments" do
+      recording = nil
+      allow(comment).to receive(:save!) { recording = Comment.record_timestamps }
+      comment.undelete_for_user(comment.user)
+      expect(recording).to be(true)
+    end
+  end
+
   describe "speed limit" do
     let(:story) { create(:story) }
     let(:author) { create(:user) }

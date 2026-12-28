@@ -31,7 +31,7 @@ class CommentsController < ApplicationController
       @comment.parent_comment =
         Comment.find_by(story_id: story.id, short_id: params[:parent_comment_short_id])
       if !@comment.parent_comment
-        return render json: {error: "invalid parent comment", status: 400}
+        return render json: {error: "invalid parent comment"}, status: 400
       end
     end
 
@@ -404,6 +404,8 @@ class CommentsController < ApplicationController
       .merge(Story.not_deleted(@user))
       .for_presentation
       .joins(:story)
+      .order(id: :desc)
+      .limit(COMMENTS_PER_PAGE)
     @comments = CommentVoteHydrator.new(@comments, @user)
 
     respond_to do |format|

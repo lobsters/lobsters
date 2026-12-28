@@ -53,7 +53,7 @@ class Mod::StoriesController < Mod::ModController
 
     if save_with_topic_changes
       Keystore.increment_value_for("user:#{@story.user.id}:stories_deleted")
-      Mastodon.delete_post(@story)
+      DeleteMastodonPostJob.perform_later(@story)
       redirect_to Routes.title_path @story
     else
       render action: "edit"

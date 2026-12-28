@@ -105,6 +105,47 @@ describe Story do
     expect(Story.count).to eq(1)
   end
 
+  it "cleans up whitespace and invisible characters in titles" do
+    expect(Story.new(title: "Hello\u00A0World").title).to eq("Hello World")
+    expect(Story.new(title: "Hello\u2003World").title).to eq("Hello World")
+    expect(Story.new(title: "a\u200Bb\uFE0Fc\u{E0101}d").title).to eq("abcd")
+    expect(Story.new(title: "\u1D173").title).to eq("\u1D173") # U+1D17 and a 3, not U+1D173
+  end
+
+  describe "editing in a different url" do
+    let(:story) { create(:story, url: "https://example.com/innocuous") }
+
+    before do
+      create(:user, :inactive) # leaves the ModNote about banned origins
+      create(:origin, :banned, identifier: "spam.example", banned_reason: "spam")
+    end
+
+    it "is vetted when the submitter does it" do
+      story.editor = story.user
+      story.url = "https://spam.example/post"
+      expect(story).to_not be_valid
+      expect(story.errors[:url]).to eq(["is from banned origin spam.example: spam"])
+    end
+
+    it "is allowed for moderators" do
+      story.editor = create(:user, :moderator)
+      story.url = "https://spam.example/post"
+      expect(story).to be_valid
+    end
+
+    it "doesn't vet an unchanged url" do
+      create(:origin, :banned, identifier: "banned-later.example")
+      story.update_columns(url: "https://banned-later.example/post")
+      expect(Story.find(story.id)).to be_valid
+    end
+  end
+
+  it "doesn't send mod mail when previewing" do
+    story = build(:story, url: "https://unseen.example/", user: create(:user, :new), previewing: true)
+    expect { story.valid? }.to_not change(ModMail, :count)
+    expect(story.errors[:url]).to_not be_empty
+  end
+
   describe "check_not_banned_origin" do
     before { create(:user, :inactive) }
 

@@ -233,7 +233,7 @@ class StoriesController < ApplicationController
 
     if @story.save
       Keystore.increment_value_for("user:#{@story.user.id}:stories_deleted")
-      Mastodon.delete_post(@story)
+      DeleteMastodonPostJob.perform_later(@story)
     end
 
     redirect_to Routes.title_path @story
@@ -389,12 +389,16 @@ class StoriesController < ApplicationController
     @story.editor = @user
     update_story_attributes
 
-    if @story.save
+    # .valid? first because a failed .save rolls back the notes and mail that validations create
+    if @story.valid? && @story.save
       if @story.saved_change_to_url?
         CreateStoryCardJob.perform_later(@story)
       end
 
       redirect_to Routes.title_path @story
+    elsif @story.new_user_acculturation_error
+      flash[:error] = @story.errors.full_messages.join(" ")
+      redirect_to mod_mail_path(id: @story.new_user_acculturation_error)
     else
       render action: "edit"
     end

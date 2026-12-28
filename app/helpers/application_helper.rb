@@ -48,7 +48,7 @@ module ApplicationHelper
           # FIXME Ugly kludge, I don't know where this validation is defined to fix the wording
           "<li>Comment is missing</li>"
         else
-          "<li>#{error}</li>"
+          "<li>#{ERB::Util.h(error)}</li>"
         end
       end
       html << "</ul></div>"

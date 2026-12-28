@@ -336,7 +336,6 @@ class Comment < ApplicationRecord
     end
 
     save!(validate: false)
-    Comment.record_timestamps = true
   end
 
   def depth_permits_reply?
@@ -544,8 +543,6 @@ class Comment < ApplicationRecord
   end
 
   def undelete_for_user(user)
-    Comment.record_timestamps = false
-
     self.is_deleted = false
     update_score_and_recalculate! # restore score for sorting
 
@@ -561,8 +558,7 @@ class Comment < ApplicationRecord
       end
     end
 
-    save!(validate: false)
-    Comment.record_timestamps = true
+    save!(validate: false, touch: false)
   end
 
   # This is the outer select so ActiveRecord only sees rows from 'comments' and doesn't worry its

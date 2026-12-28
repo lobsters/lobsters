@@ -120,7 +120,7 @@ class Sponge
     end
 
     if val.to_s == ""
-      @cookies[host][name]&.delete
+      @cookies[host].delete(name)
     else
       @cookies[host][name] = val
     end
@@ -144,8 +144,14 @@ class Sponge
     end
   end
 
-  def fetch(url, method = :get, fields = {}, raw_post_data = nil, headers = {}, limit = 10)
+  def fetch(url, method = :get, fields = {}, raw_post_data = nil, headers = {}, limit = 10, deadline = now + timeout)
     raise TooManyRedirects.new("http redirection too deep") if limit <= 0
+
+    # timeout covers the whole chain of redirects, not each hop
+    if deadline <= now
+      dputs "timed out before #{method} #{url}"
+      return nil
+    end
 
     uri = URI.parse(url)
 
@@ -229,7 +235,7 @@ class Sponge
     path.gsub!(/^\/\//, "/")
 
     dputs "fetching #{url} (#{ip}) " +
-      (uri.user ? "with http auth " + uri.user + "/" + ("*" * uri.password.length) + " " : "") +
+      (uri.user ? "with http auth " + uri.user + "/" + ("*" * uri.password.to_s.length) + " " : "") +
       "by #{method} with cookies #{cookies(uri.host)}"
 
     send_headers = {
@@ -247,7 +253,9 @@ class Sponge
 
     res = nil
     begin
-      Timeout.timeout(timeout) do
+      remaining = deadline - now
+      raise Timeout::Error if remaining <= 0 # Timeout.timeout(0) would mean 'no limit'
+      Timeout.timeout(remaining) do
         res = case method
         when :get
           host.request(Net::HTTP::Get.new(path, send_headers)) do |r|
@@ -307,7 +315,12 @@ class Sponge
         dputs "following relative redirection to " + newuri.to_s
       end
 
-      fetch(newuri.to_s, :get, {}, nil, headers, limit - 1)
+      # don't leak credentials to wherever we're redirected
+      if [newuri.scheme, newuri.host, newuri.port] != [uri.scheme, uri.host, uri.port]
+        headers = headers.to_h.reject { |k, _| %w[authorization cookie].include? k.to_s.downcase }
+      end
+
+      fetch(newuri.to_s, :get, {}, nil, headers, limit - 1, deadline)
     end
   end
 
@@ -329,6 +342,10 @@ class Sponge
   end
 
   private
+
+  def now
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
 
   def dputs(string)
     if debug

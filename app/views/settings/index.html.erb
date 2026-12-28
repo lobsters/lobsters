@@ -25,7 +25,10 @@
 
         <%= f.label :email, "Email" %>
         <div>
-        <%= f.email_field :email, required: true, inputmode: "email", autocapitalize: :off %>
+        <%= f.email_field :email, required: true, inputmode: "email", autocapitalize: :off, aria: {describedby: "emailpasswordhint"} %>
+          <div class="hint" id="emailpasswordhint">
+            To change this, also enter your current password below.
+          </div>
           <% if EmailBlocklistValidation.email_on_blocklist?(@edit_user.email) %>
             <div class="hint">
               We don't send email to disposable email domains; change your email address.

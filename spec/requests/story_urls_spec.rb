@@ -41,7 +41,7 @@ describe "stories", type: :request do
 
         get "/stories/url/latest", params: {url: "https://nogweii.net/"}
         expect(response.status).to eq(302)
-        expect(response).to redirect_to("/stories/new")
+        expect(response).to redirect_to(new_story_path(url: "https://nogweii.net/"))
       end
 
       it "404s for visitors" do

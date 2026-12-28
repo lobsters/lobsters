@@ -78,6 +78,22 @@ describe "comments", type: :request do
     end
   end
 
+  it "limits /~user/comments.rss to the most recent" do
+    stub_const("CommentsController::COMMENTS_PER_PAGE", 2)
+    comments = create_list(:comment, 3, user: author)
+
+    get user_comments_path(author, format: :rss)
+
+    shown = comments.select { |c| response.body.include?(c.short_id) }
+    expect(shown).to eq(comments.last(2))
+  end
+
+  it "responds with a 400 to a reply to a nonexistent comment" do
+    sign_in user
+    post "/comments", params: {story_id: comment.story.short_id, comment: "hi", parent_comment_short_id: "nope"}
+    expect(response).to have_http_status(:bad_request)
+  end
+
   describe "previewing" do
     let(:story) { create(:story) }
 

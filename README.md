@@ -1,5 +1,13 @@
 ### Lobsters Rails Project [![build status](https://github.com/lobsters/lobsters/actions/workflows/check.yml/badge.svg)](https://github.com/lobsters/lobsters/actions/workflows/check.yml)
 
+> [!NOTE]
+> **This is a fork that contains LLM-produced code.**
+> It includes security and bug fixes with their specs, `script/setup-ubuntu`, and this notice, which were written by an LLM (Anthropic's Claude).
+> The commits are marked with a `Co-Authored-By: Claude` trailer; list them with `git log --grep="Co-Authored-By: Claude"`.
+>
+> The upstream project, [lobsters/lobsters](https://github.com/lobsters/lobsters), [does not accept LLM-written code](/CONTRIBUTING.md#getting-oriented),
+> so do not submit this fork's fixes there. If you find that one of these bugs also affects upstream, report the bug rather than sending the code.
+
 [Lobsters](https://lobste.rs) is a Rails codebase and uses a SQL (SQLite in production) backend for the database.
 The code is open source as part of our [commitment to transparency](https://lobste.rs/about#transparency).
 It's been used to run [sister sites](https://github.com/lobsters/lobsters/blob/main/sister_sites.md), but mostly we want people to be able to understand and improve what's happening on Lobsters itself.

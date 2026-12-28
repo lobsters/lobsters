@@ -1,19 +1,57 @@
 #!/usr/bin/env bash
-# Set up a development environment on a clean Ubuntu machine (22.04 or later):
+# Set up a clean Ubuntu machine (22.04 or later) for development or as a production server.
+#
+# Development:
 #
 #   sudo apt-get update && sudo apt-get install -y git
 #   git clone <this repo> lobsters && lobsters/script/setup-ubuntu
 #
 # Installs system packages with apt, builds the Ruby in .ruby-version into your home directory, then
-# runs bin/setup for gems, config files, and databases. It's safe to run again, finished steps are
-# skipped. This isn't for production servers, see README.md for that.
+# runs bin/setup for gems, config files, and databases.
 #
-# Set RUBY_PREFIX to install Ruby somewhere besides ~/.local/share/ruby-<version>.
+# Production, see docs/production_setup.md:
+#
+#   sudo git clone <this repo> /srv/lobsters
+#   sudo /srv/lobsters/script/setup-ubuntu --production --name "My Site" --host 203.0.113.5 \
+#     --admin alice --email alice@example.com
+#
+#   --name     the site's name
+#   --host     the server's public IP address, you can leave it out if Azure reports one
+#   --admin    username for the first account, it's an administrator
+#   --email    email address for that account
+#
+# The site starts out on unencrypted http. script/set-domain adds a domain name and https later.
+# The options are only used the first time. Run it again without them to finish an update.
+#
+# Either way it's safe to run again, finished steps are skipped.
+#
+# Set RUBY_PREFIX to install Ruby somewhere besides ~/.local/share/ruby-<version>, or
+# /opt/ruby-<version> in production.
 
 set -euo pipefail
 
 say() { printf '\n== %s ==\n' "$*"; }
 die() { printf 'setup-ubuntu: %s\n' "$*" >&2; exit 1; }
+
+usage() { sed -n '2,/^$/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
+
+production='' site_name='' site_host='' admin='' admin_email=''
+while [ $# -gt 0 ]; do
+  case $1 in
+    --production) production=1; shift; continue ;;
+    -h|--help) usage; exit 0 ;;
+    --name|--host|--admin|--email) [ $# -ge 2 ] || die "$1 needs a value" ;;
+    *) die "unknown option $1, see --help" ;;
+  esac
+  case $1 in
+    --name) site_name=$2 ;;
+    --host) site_host=$2 ;;
+    --admin) admin=$2 ;;
+    --email) admin_email=$2 ;;
+  esac
+  shift 2
+done
+[ -n "$production" ] || [ -z "$site_name$site_host$admin$admin_email" ] || die "those options need --production"
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -26,7 +64,45 @@ esac
 
 ruby_version=$(tr -d '[:space:]' < .ruby-version)
 [[ $ruby_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "unexpected version in .ruby-version: $ruby_version"
-prefix=${RUBY_PREFIX:-$HOME/.local/share/ruby-$ruby_version}
+if [ -n "$production" ]; then
+  prefix=${RUBY_PREFIX:-/opt/ruby-$ruby_version}
+else
+  prefix=${RUBY_PREFIX:-$HOME/.local/share/ruby-$ruby_version}
+fi
+
+app=$(pwd -P)
+env_file=/etc/lobsters/env
+
+# Check everything we can before spending minutes on the install
+check_production() {
+  [ "$(id -u)" -eq 0 ] || die "run this with sudo for --production"
+  [[ $app =~ ^/[A-Za-z0-9/._-]+$ ]] || die "clone the repo to a path without spaces or symbols, like /srv/lobsters"
+  case $app/ in
+    /home/*|/root/*|/tmp/*) die "the web server can't read $app, clone the repo to /srv/lobsters and run this from there" ;;
+  esac
+  [ ! -f $env_file ] || return 0
+
+  [[ $site_name =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]*$ ]] || die "give the site a --name of letters, numbers, spaces, and . _ -"
+  [ "$site_name" != Sitename ] || die "pick a real --name"
+  [[ $admin =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,24}$ ]] || die "give your account's username with --admin, up to 25 letters, numbers, - and _"
+  # from BANNED_USERNAMES in app/models/concerns/username_attribute.rb, and ones db/seeds.rb uses
+  case ${admin,,} in
+    admin|administrator|contact|fraud|guest|help|hostmaster|lobster|lobsters|mailer-daemon|moderator|\
+      moderators|nobody|postmaster|root|security|support|sysop|webmaster|enable|new|signup|tag-*|\
+      system|inactive-user|inactive_user)
+      die "the username $admin is reserved, pick another for --admin" ;;
+  esac
+  [[ $admin_email =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "give your account's address with --email"
+
+  if [ -z "$site_host" ]; then
+    # Azure's metadata service, only reachable from inside a VM. It leaves out some kinds of address.
+    site_host=$(curl -fsS -m 3 --noproxy '*' -H Metadata:true \
+      "http://169.254.169.254/metadata/instance/network/interface/0/ipv4/ipAddress/0/publicIpAddress?api-version=2021-02-01&format=text" 2> /dev/null) || true
+  fi
+  [[ $site_host =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "give the server's public IP address with --host"
+}
+
+[ -z "$production" ] || check_production
 
 if [ "$(id -u)" -eq 0 ]; then
   as_root() { "$@"; }
@@ -43,6 +119,22 @@ as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recom
   build-essential ca-certificates curl git pkg-config rustc \
   libffi-dev libssl-dev libyaml-dev zlib1g-dev \
   libvips42
+
+if [ -n "$production" ]; then
+  # Caddy's own repository, because Ubuntu's version is years old or missing
+  # https://caddyserver.com/docs/install#debian-ubuntu-raspbian
+  if [ ! -f /etc/apt/sources.list.d/caddy-stable.list ]; then
+    apt-get install -y --no-install-recommends gnupg
+    curl -fsSL --retry 3 https://dl.cloudsmith.io/public/caddy/stable/gpg.key \
+      | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+    echo "deb [signed-by=/usr/share/keyrings/caddy-stable-archive-keyring.gpg] https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main" \
+      > /etc/apt/sources.list.d/caddy-stable.list
+    apt-get update
+  fi
+  env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    caddy logrotate unattended-upgrades
+  [ -f /etc/apt/apt.conf.d/20auto-upgrades ] || cp hatchbox/20auto-upgrades /etc/apt/apt.conf.d/
+fi
 
 if [ -x "$prefix/bin/ruby" ] && "$prefix/bin/ruby" -ropenssl -ryaml -rzlib -e "exit RUBY_VERSION == '$ruby_version'"; then
   say "Ruby $ruby_version is already in $prefix"
@@ -76,6 +168,137 @@ else
 fi
 
 export PATH="$prefix/bin:$PATH"
+
+setup_production() {
+  local admin_password='' unit first=''
+  [ -f $env_file ] || first=1
+
+  say "Creating the lobsters user and settings"
+  id lobsters > /dev/null 2>&1 \
+    || useradd --system --user-group --home-dir /var/lib/lobsters --create-home --shell /usr/sbin/nologin lobsters
+  install -d -m 750 -o lobsters -g lobsters /var/lib/lobsters /var/lib/lobsters/backups
+  mkdir -p public/cache public/avatars storage log tmp
+  [ -f config/database.yml ] || cp config/database.yml.sample config/database.yml
+  chown -R lobsters:lobsters "$app"
+  chmod 750 storage log tmp
+
+  if [ -n "$first" ]; then
+    install -d -m 750 -o root -g lobsters /etc/lobsters
+    (
+      umask 077
+      cat > $env_file.new <<ENV
+# Settings for the site, restart it after changes: systemctl restart lobsters-web lobsters-jobs
+# Keep a private copy: SECRET_KEY_BASE protects logins.
+SITE_NAME="$site_name"
+SECRET_KEY_BASE="$(openssl rand -hex 64)"
+BANNED_DOMAINS_ADMIN="$admin"
+# To send email delete MAIL_DELIVERY and set these, see docs/production_setup.md
+MAIL_DELIVERY="off"
+#SMTP_HOST="smtp.example.com"
+#SMTP_PORT="587"
+#SMTP_STARTTLS_AUTO="true"
+#SMTP_USERNAME=""
+#SMTP_PASSWORD=""
+
+# These suit the way script/setup-ubuntu installs things
+RAILS_ENV="production"
+RACK_ENV="production"
+RAILS_SERVE_STATIC_FILES="true"
+PIDFILE="/run/lobsters/puma.pid"
+COMMENT_REDIRECT_CACHE_DIR=""
+RESTIC_BACKUPS="off"
+BUNDLE_PATH="$app/vendor/bundle"
+BUNDLE_WITHOUT="development:test"
+BUNDLE_FROZEN="true"
+HOME="/var/lib/lobsters"
+LANG="C.UTF-8"
+ENV
+    )
+    chown root:lobsters $env_file.new
+    chmod 640 $env_file.new
+  fi
+  # .ruby-version may have changed since last time
+  local target=$env_file
+  [ -z "$first" ] || target=$env_file.new
+  sed -i '/^PATH=/d' "$target"
+  printf 'PATH="%s/bin:%s/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"\n' "$app" "$prefix" >> "$target"
+  [ -z "$first" ] || mv $env_file.new $env_file
+
+  say "Installing gems and compiling assets"
+  "$prefix/bin/gem" install bundler --conservative --no-document \
+    -v "$(sed -n '/^BUNDLED WITH/{n;s/ //gp}' Gemfile.lock)"
+  script/production-run bundle install
+  script/production-run rails assets:precompile
+
+  say "Installing services"
+  for unit in script/production/*.service script/production/*.timer; do
+    sed -e "s|@APP@|$app|g" -e "s|@RUBY@|$prefix|g" "$unit" > "/etc/systemd/system/${unit##*/}"
+  done
+  sed "s|@APP@|$app|g" script/production/logrotate.conf > /etc/logrotate.d/lobsters
+  systemctl daemon-reload
+
+  say "Preparing the database"
+  if [ -f storage/primary.sqlite3 ]; then
+    systemctl stop lobsters-web lobsters-jobs || true
+    script/production-run script/production/backup
+  fi
+  # on a new database this also runs db/seeds.rb, which needs the ADMIN_ variables
+  admin_password=$(openssl rand -hex 12)
+  if [ -n "$admin" ]; then
+    export ADMIN_USERNAME=$admin ADMIN_EMAIL=$admin_email ADMIN_PASSWORD=$admin_password
+  fi
+  script/production-run rails db:prepare
+  if ! script/production-run rails runner 'exit User.exists?(is_admin: true)'; then
+    [ -n "$admin" ] || die "there's no administrator yet, run this again with --admin and --email"
+    script/production-run rails db:seed
+  fi
+  # the password is only right if this run created the account
+  if [ -n "$admin" ] && ! script/production-run rails runner \
+    'exit User.find_by(username: ENV["ADMIN_USERNAME"])&.authenticate(ENV["ADMIN_PASSWORD"]).present?'; then
+    admin_password=''
+  fi
+  unset ADMIN_USERNAME ADMIN_EMAIL ADMIN_PASSWORD
+
+  if [ -n "$admin" ] && [ -n "$admin_password" ]; then
+    cat <<DONE
+
+Your account, this is the only time the password is shown:
+
+  username: $admin
+  password: $admin_password
+DONE
+  fi
+
+  systemctl enable --quiet lobsters-web lobsters-jobs
+  systemctl enable --quiet --now lobsters-expire-cache.timer lobsters-backup.timer
+  if grep -q '^SITE_DOMAIN=' $env_file; then
+    say "Restarting the site"
+    systemctl restart lobsters-web lobsters-jobs
+    find public/cache/ -type f -not -name '.*' -delete
+    script/production-run rails runner "RefillStoryPageCacheJob.perform_later"
+  else
+    [ -n "$site_host" ] || die "give the server's public IP address with --host"
+    script/set-domain --no-tls "$site_host"
+  fi
+
+  say "Finished"
+  if ! grep -qxF 'SITE_TLS="on"' $env_file; then
+    cat <<DONE
+The site isn't encrypted until you run script/set-domain with a domain name. To log in safely before
+then, run this on your own computer and open http://localhost:3000
+
+  ssh -L 3000:127.0.0.1:9001 USER@SERVER
+
+DONE
+  fi
+  echo "See $app/docs/production_setup.md for what to do next."
+}
+
+if [ -n "$production" ]; then
+  setup_production
+  exit 0
+fi
+
 path_line="export PATH=\"$prefix/bin:\$PATH\""
 if ! grep -qsxF "$path_line" "$HOME/.bashrc"; then
   say "Adding Ruby to your PATH in ~/.bashrc"

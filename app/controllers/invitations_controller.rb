@@ -54,7 +54,12 @@ class InvitationsController < ApplicationController
         i.save!
         i.send_email
       end
-      flash[:success] = "Successfully e-mailed invitation to #{params[:email]}"
+      flash[:success] = if Rails.application.mail_enabled?
+        "Successfully e-mailed invitation to #{params[:email]}"
+      else
+        "This site can't send e-mail, so give #{params[:email]} this link: " \
+          "#{Rails.application.root_url}invitations/#{i.code}"
+      end
     rescue => e
       # Rails.logger.error "Error creating invitation for #{params[:email]}: #{e.message}"
       flash[:error] = "Could not send invitation, verify the e-mail " \

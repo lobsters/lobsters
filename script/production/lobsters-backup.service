@@ -1,0 +1,10 @@
+# Installed by script/setup-ubuntu --production, which fills in @APP@
+[Unit]
+Description=Back up the Lobsters database
+
+[Service]
+Type=oneshot
+User=lobsters
+WorkingDirectory=@APP@
+EnvironmentFile=/etc/lobsters/env
+ExecStart=@APP@/script/production/backup

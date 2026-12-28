@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Copy the database to /var/lib/lobsters/backups and delete copies older than 14 days. This runs
+# nightly from lobsters-backup.timer, to run it by hand:
+#
+#   sudo script/production-run script/production/backup
+
+set -euo pipefail
+umask 077
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+dir=/var/lib/lobsters/backups
+file=$dir/primary-$(date -u +%Y%m%dT%H%M%SZ).sqlite3
+
+mkdir -p "$dir"
+trap 'rm -f "$file.tmp"' EXIT
+bin/sqlite3 storage/primary.sqlite3 ".timeout 10000" ".backup '$file.tmp'"
+[ "$(bin/sqlite3 "$file.tmp" 'pragma quick_check')" = ok ] || { echo "backup failed its integrity check" >&2; exit 1; }
+gzip -c "$file.tmp" > "$file.gz.tmp"
+mv "$file.gz.tmp" "$file.gz"
+find "$dir" -name 'primary-*.sqlite3.gz' -mtime +14 -delete
+echo "$file.gz"

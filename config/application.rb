@@ -110,12 +110,18 @@ class << Rails.application
     ENV["OPEN_SIGNUPS"] == "true"
   end
 
+  # may also be an IP address, for a new site that doesn't have a domain name yet
   def domain
-    "lobste.rs"
+    ENV["SITE_DOMAIN"].presence || "lobste.rs"
+  end
+
+  # false if there's no mail server, see config/initializers/email.rb
+  def mail_enabled?
+    ENV["MAIL_DELIVERY"] != "off"
   end
 
   def name
-    "Lobsters"
+    ENV["SITE_NAME"].presence || "Lobsters"
   end
 
   def og_description
@@ -140,10 +146,10 @@ class << Rails.application
     name.downcase.gsub(/[^a-z]/, "")
   end
 
-  # whether absolute URLs should include https (does not require that
-  # config.force_ssl be on)
+  # Whether absolute URLs should include https. In production this also sets config.force_ssl.
+  # Only turn it off for a new site that doesn't have a domain name yet, see docs/production_setup.md
   def ssl?
-    true
+    ENV["SITE_TLS"] != "off"
   end
 
   # username of the admin account used to ban domains automatically (e.g., URL shorteners)

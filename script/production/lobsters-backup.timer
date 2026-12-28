@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the Lobsters database every night
+
+[Timer]
+OnCalendar=*-*-* 01:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

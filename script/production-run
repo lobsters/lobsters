@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Run a command as the app, on a server set up by script/setup-ubuntu --production:
+#
+#   sudo script/production-run rails console
+#   sudo script/production-run script/submit_story.rb --help
+
+set -euo pipefail
+
+[ $# -gt 0 ] || { echo "usage: sudo script/production-run COMMAND [ARGS]" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || { echo "production-run: run this with sudo" >&2; exit 1; }
+[ -f /etc/lobsters/env ] || { echo "production-run: no /etc/lobsters/env, run script/setup-ubuntu --production first" >&2; exit 1; }
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# shellcheck disable=SC2016 # expanded by the inner shell
+exec runuser -u lobsters -- bash -c 'set -a; . /etc/lobsters/env; set +a; exec "$@"' bash "$@"

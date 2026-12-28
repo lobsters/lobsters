@@ -49,13 +49,17 @@ Rails.application.configure do
   # config.action_dispatch.x_sendfile_header = "X-Accel-Redirect" # for NGINX
 
   # Force all access to the app over SSL, use Strict-Transport-Security (HSTS), and use secure cookies.
-  config.force_ssl = true
+  config.force_ssl = Rails.application.ssl?
   # expiration, preload, and subdomains for: https://hstspreload.org/
   config.ssl_options = {hsts: {expires: 63072000, preload: true, subdomains: true}}
+  # Browsers won't use http again until this expires, so new sites start small and leave out subdomains
+  if ENV["SITE_HSTS_SECONDS"].present?
+    config.ssl_options = {hsts: {expires: Integer(ENV["SITE_HSTS_SECONDS"]), preload: false, subdomains: false}}
+  end
 
   # Assume all access to the app is happening through a SSL-terminating reverse proxy.
   # Can be used together with config.force_ssl for Strict-Transport-Security and secure cookies.
-  config.assume_ssl = true
+  config.assume_ssl = Rails.application.ssl?
 
   # Info include generic and useful information about system operation, but avoids logging too much
   # information to avoid inadvertent exposure of personally identifiable information (PII). If you
@@ -83,7 +87,8 @@ Rails.application.configure do
 
   config.action_mailer.perform_caching = false
   config.action_mailer.default_url_options = {
-    host: Rails.application.domain
+    host: Rails.application.domain,
+    protocol: Rails.application.ssl? ? "https" : "http"
   }
 
   # Ignore bad email addresses and do not raise email delivery errors.
@@ -104,7 +109,7 @@ Rails.application.configure do
   config.action_controller.perform_caching = true
   config.action_controller.page_cache_directory = Rails.public_path.join("cache").to_s
 
-  config.comment_redirect_cache_dir = "/home/deploy/lobsters/shared/comment_redirects/c"
+  config.comment_redirect_cache_dir = ENV.fetch("COMMENT_REDIRECT_CACHE_DIR", "/home/deploy/lobsters/shared/comment_redirects/c").presence
 
   # why help timing attacks?
   config.middleware.delete(Rack::Runtime)

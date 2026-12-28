@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > **This is a fork that contains LLM-produced code.**
-> It includes security and bug fixes with their specs, `script/setup-ubuntu`, `script/submit_story.rb`, and this notice, which were written by an LLM (Anthropic's Claude).
+> It includes security and bug fixes with their specs, `script/setup-ubuntu`, `script/set-domain`, `script/submit_story.rb`, `docs/production_setup.md`, and this notice, which were written by an LLM (Anthropic's Claude).
 > The commits are marked with a `Co-Authored-By: Claude` trailer; list them with `git log --grep="Co-Authored-By: Claude"`.
 >
 > The upstream project, [lobsters/lobsters](https://github.com/lobsters/lobsters), [does not accept LLM-written code](/CONTRIBUTING.md#getting-oriented),
@@ -54,6 +54,10 @@ If you don't attract enough early users to reach a self-sustaining level of acti
 
 As of February 2025 we have a [Zulip-based chat room](https://lobsters.zulipchat.com) to discuss the codebase and offer limited support to owners of sister sites like warnings about breaking changes and vulnerability announcements.
 If you run a site using the codebase, you will benefit from joining.
+
+This fork can set up a single Ubuntu server for you with `script/setup-ubuntu --production`, starting without a domain name or TLS.
+See [docs/production_setup.md](/docs/production_setup.md).
+The rest of this section is how upstream runs lobste.rs, with Hatchbox.
 
 Setup:
 

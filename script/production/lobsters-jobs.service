@@ -1,0 +1,22 @@
+# Installed by script/setup-ubuntu --production, which fills in @APP@ and @RUBY@
+[Unit]
+Description=Lobsters background and scheduled jobs
+After=network.target
+
+[Service]
+User=lobsters
+WorkingDirectory=@APP@
+EnvironmentFile=/etc/lobsters/env
+ExecStart=@RUBY@/bin/bundle exec rails solid_queue:start
+Restart=always
+RestartSec=2
+
+# the app can't change its own code, or see home directories
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=@APP@/log @APP@/public @APP@/storage @APP@/tmp /var/lib/lobsters
+
+[Install]
+WantedBy=multi-user.target

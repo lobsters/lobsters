@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+# Set the address of a server that was set up by script/setup-ubuntu --production.
+#
+#   sudo script/set-domain example.com             # use https, with a free Let's Encrypt certificate
+#   sudo script/set-domain example.com --www       # and redirect www.example.com to it
+#   sudo script/set-domain --no-tls 203.0.113.5    # no domain name, use unencrypted http
+#
+# Point the domain's DNS at this server and open ports 80 and 443 first. If the site doesn't come up
+# at the new address, this puts the old one back. It overwrites /etc/caddy/Caddyfile.
+#
+#   --skip-dns-check   continue if DNS doesn't point here, like when there's a proxy in front
+
+set -euo pipefail
+
+say() { printf '\n== %s ==\n' "$*"; }
+die() { printf 'set-domain: %s\n' "$*" >&2; exit 1; }
+usage() { sed -n '2,/^$/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
+
+host='' tls=on www=off dns_check=on
+while [ $# -gt 0 ]; do
+  case $1 in
+    --no-tls) tls=off ;;
+    --www) www=on ;;
+    --skip-dns-check) dns_check=off ;;
+    -h|--help) usage; exit 0 ;;
+    -*) die "unknown option $1, see --help" ;;
+    *) [ -z "$host" ] || die "give one address, see --help"; host=${1,,} ;;
+  esac
+  shift
+done
+
+ip_re='^([0-9]{1,3}\.){3}[0-9]{1,3}$'
+domain_re='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])$'
+[ -n "$host" ] || { usage >&2; exit 1; }
+if [[ $host =~ $ip_re ]]; then
+  [ $tls = off ] || die "https needs a domain name, for an IP address use --no-tls"
+elif ! [[ $host =~ $domain_re ]]; then
+  die "'$host' isn't a domain name, leave off any https:// and path"
+fi
+[ $www = off ] || [ $tls = on ] || die "--www only works with https"
+
+[ "$(id -u)" -eq 0 ] || die "run this with sudo"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+app=$PWD
+env_file=/etc/lobsters/env
+caddyfile=/etc/caddy/Caddyfile
+marker='# Written by lobsters script/set-domain'
+[ -f $env_file ] || die "no $env_file, run script/setup-ubuntu --production first"
+
+env_value() { sed -n "s/^$1=\"\(.*\)\"\$/\1/p" $env_file; }
+
+if [ $tls = on ] && [ $dns_check = on ]; then
+  public_ip=$(env_value PUBLIC_IP)
+  names=$host
+  [ $www = off ] || names="$host www.$host"
+  for name in $names; do
+    found=$(getent ahostsv4 "$name" | awk '{ print $1 }' | sort -u | xargs) || true
+    [ -n "$found" ] || die "$name has no DNS A record yet, add one that points to ${public_ip:-this server}"
+    if [ -n "$public_ip" ] && [[ " $found " != *" $public_ip "* ]]; then
+      die "$name points to $found but this server is $public_ip, fix DNS or use --skip-dns-check"
+    fi
+  done
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# settings for the app
+grep -vE '^(SITE_DOMAIN|SITE_TLS|SITE_HSTS_SECONDS)=' $env_file > "$work/env"
+[[ $host =~ $ip_re ]] && sed -i '/^PUBLIC_IP=/d' "$work/env"
+{
+  printf 'SITE_DOMAIN="%s"\nSITE_TLS="%s"\n' "$host" $tls
+  # Browsers refuse http for this long after a visit. It's one day in case you need to go back, raise
+  # it (31536000 is a year) when you're sure. Running this script again resets it.
+  [ $tls = off ] || printf 'SITE_HSTS_SECONDS="86400"\n'
+  [[ $host =~ $ip_re ]] && printf 'PUBLIC_IP="%s"\n' "$host"
+  true
+} >> "$work/env"
+
+# settings for the web server
+cat > "$work/Caddyfile" <<CADDY
+$marker, which overwrites any changes.
+
+(lobsters) {
+	encode zstd gzip
+	root * $app/public
+
+	# route runs these in order
+	route {
+		# Rails prefers Forwarded, but only X-Forwarded-For comes from Caddy
+		request_header -Forwarded
+
+		@spoofed header X-Request-Token *
+		respond @spoofed "Spoofer no spoofing." 400
+
+		@null_in_url \`{http.request.orig_uri}.contains("%00")\`
+		respond @null_in_url 400
+
+		# pages the app has cached for logged-out visitors, any cookie means someone's logged in
+		@cached {
+			method GET HEAD
+			not header Cookie *
+			not query token=*
+			file {
+				root $app/public/cache
+				try_files {path}.html {path}/index.html {path}
+			}
+		}
+		header @cached {
+			Content-Security-Policy "default-src 'none'; img-src 'self' data:; manifest-src 'self'; script-src 'self' 'inline-speculation-rules'; style-src 'self'"
+			X-Content-Type-Options nosniff
+			X-Frame-Options SAMEORIGIN
+		}
+		rewrite @cached /cache/{file_match.relative}
+
+		@rss path /cache/*.rss
+		header @rss Content-Type "application/rss+xml; charset=utf-8"
+
+		# these have a fingerprint in the name
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+
+		# a path ending in a slash would match a directory
+		@static {
+			file
+			not path */
+		}
+		file_server @static
+		reverse_proxy 127.0.0.1:9001
+	}
+
+	handle_errors {
+		@down expression \`{err.status_code} in [502, 503, 504]\`
+		rewrite @down /502.html
+		file_server @down
+	}
+}
+
+CADDY
+if [ $tls = on ]; then
+  cat >> "$work/Caddyfile" <<CADDY
+# Caddy gets and renews the certificate
+$host {
+	import lobsters
+}
+
+# any other name or address
+http:// {
+	redir https://$host{uri} 302
+}
+CADDY
+  if [ $www = on ]; then
+    printf '\nwww.%s {\n\tredir https://%s{uri} 302\n}\n' "$host" "$host" >> "$work/Caddyfile"
+  fi
+else
+  cat >> "$work/Caddyfile" <<CADDY
+http://$host {
+	import lobsters
+}
+
+http:// {
+	respond "This server's site is at http://$host, change that with script/set-domain." 421
+}
+CADDY
+fi
+caddy validate --adapter caddyfile --config "$work/Caddyfile" > "$work/validate.log" 2>&1 \
+  || { cat "$work/validate.log" >&2; die "Caddy rejected the config, nothing was changed"; }
+
+# apply DIR's env and Caddyfile
+apply() {
+  install -m 640 -o root -g lobsters "$1/env" $env_file
+  install -m 644 "$1/Caddyfile" $caddyfile
+  systemctl restart lobsters-web lobsters-jobs || return 1
+  # cached pages have links to the old address
+  find "$app/public/cache/" -type f -not -name '.*' -delete || return 1
+  systemctl enable --quiet caddy || return 1
+  systemctl reload-or-restart caddy
+}
+
+# wait for the site, asking this machine so it works before DNS or firewall changes spread
+check() {
+  local scheme=http port=80 end=$((SECONDS + 120))
+  [ "$1" = off ] || { scheme=https; port=443; }
+  until curl -fsS -m 10 -o /dev/null --resolve "$2:$port:127.0.0.1" "$scheme://$2/login" 2> "$work/curl.log"; do
+    [ $SECONDS -lt $end ] || return 1
+    sleep 2
+  done
+}
+
+mkdir "$work/old"
+cp $env_file "$work/old/env"
+if [ -f $caddyfile ]; then
+  cp $caddyfile "$work/old/Caddyfile"
+  grep -qF "$marker" $caddyfile || [ -f $caddyfile.before-lobsters ] || cp $caddyfile $caddyfile.before-lobsters
+fi
+old_host=$(env_value SITE_DOMAIN)
+old_tls=$(env_value SITE_TLS)
+
+url=http://$host
+[ $tls = off ] || url=https://$host
+say "Switching the site to $url, this can take two minutes"
+if apply "$work" && check $tls "$host"; then
+  "$app/script/production-run" rails runner "RefillStoryPageCacheJob.perform_later" || true
+  say "The site is up at $url"
+  [ $tls = on ] || echo "It isn't encrypted, so passwords can be read in transit. See docs/production_setup.md"
+  exit 0
+fi
+
+{
+  cat "$work/curl.log" 2> /dev/null || true
+  echo "The site didn't come up at $url. To see why:"
+  echo "  sudo journalctl -u caddy -u lobsters-web -n 50"
+  [ $tls = off ] || echo "Getting a certificate needs ports 80 and 443 open to everyone in your cloud's firewall."
+} >&2
+if [ -n "$old_host" ] && grep -qF "$marker" "$work/old/Caddyfile" 2> /dev/null; then
+  if apply "$work/old" && check "${old_tls:-on}" "$old_host"; then
+    die "went back to the old address, $old_host"
+  fi
+  die "went back to the settings for $old_host, but that isn't working either"
+fi
+exit 1

@@ -11,7 +11,8 @@ class AboutController < ApplicationController
   def about
     begin
       @title = "About"
-      render action: "about"
+      # about.html.erb is all about lobste.rs and refuses to render for any other site
+      render action: (Rails.application.name == "Lobsters") ? "about" : "site"
     rescue ActionView::MissingTemplate
       render layout: "application", html: "<h1>A mystery."
     end

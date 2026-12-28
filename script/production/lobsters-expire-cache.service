@@ -1,0 +1,9 @@
+# Installed by script/setup-ubuntu --production, does the same as script/expire_page_cache
+[Unit]
+Description=Expire Lobsters' cached pages for logged-out visitors
+
+[Service]
+Type=oneshot
+User=lobsters
+# leave the story pages under s to be expired by edits, votes, and comments
+ExecStart=find @APP@/public/cache/ -name s -type d -prune -o -type f -not -name ".*" -mmin +3 -exec rm -f {} +

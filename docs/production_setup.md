@@ -173,6 +173,21 @@ To reset a forgotten password without email, open the Rails console and run:
 User.find_by!(username: "alice").update!(password: "NEW PASSWORD", password_confirmation: "NEW PASSWORD")
 ```
 
+## When something's wrong
+
+"Bad gateway" means Caddy is running but the app isn't answering it.
+`script/diagnose` checks the machine, install, services, logs, and database, and ends with the likely causes.
+Run it from a clone on your own computer, so the server doesn't need the latest version:
+
+```bash
+ssh USER@SERVER 'sudo bash -s' < script/diagnose | tee diagnose.txt
+```
+
+If sudo asks for a password on your server, copy the script there and run it with `sudo bash diagnose`.
+
+It doesn't change settings or restart anything.
+It hides passwords, keys, email addresses, and public IP addresses, but look over the output before you share it.
+
 ## What's installed
 
 | | |

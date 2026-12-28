@@ -1,0 +1,339 @@
+#!/usr/bin/env bash
+# Find out why a server set up by script/setup-ubuntu --production isn't working.
+#
+# From your own computer, without copying anything to the server:
+#
+#   ssh USER@SERVER 'sudo bash -s' < script/diagnose | tee diagnose.txt
+#
+# Or on the server:
+#
+#   sudo script/diagnose | tee ~/diagnose.txt
+#
+# It doesn't change settings, restart anything, or install anything. If the app isn't answering, it
+# loads a second copy for a minute to catch the error. Passwords, keys, email addresses, and public IP
+# addresses are hidden, but look over the output before you share it. The likely causes are at the end.
+
+# no -e: carry on past whatever is broken
+set -uo pipefail
+
+env_file=/etc/lobsters/env
+caddyfile=/etc/caddy/Caddyfile
+causes=()
+
+section() { printf '\n===== %s =====\n' "$*"; }
+cause() { causes+=("$*"); printf '!! %s\n' "$*"; }
+# show a command and its output, but never wait on it for long
+run() { printf '$ %s\n' "$*"; timeout 20 "$@" 2>&1 || printf '(exit %s)\n' "$?"; }
+env_value() { sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}\$/\1/p" $env_file 2> /dev/null | tail -n 1; }
+unit_value() { systemctl show -p "$2" "$1" 2> /dev/null | cut -d= -f2-; }
+unit_file() { sed -n "s/^$1=//p" /etc/systemd/system/lobsters-web.service 2> /dev/null | head -n 1; }
+
+# hide secrets in everything that's printed
+redact() {
+  perl -e '
+    use strict; $| = 1;
+    my ($file) = @ARGV; my %hide;
+    if (open(my $env, "<", $file)) {
+      while (<$env>) {
+        next unless /^\s*([A-Z0-9_]+)="?([^"\n]*)"?/;
+        my ($name, $value) = ($1, $2);
+        $hide{$value} = "[$name]" if length($value) > 3 && $name =~ /SECRET|PASS|KEY|TOKEN|USERNAME|CREDENTIAL|DSN|_ADMIN$/;
+        $hide{$value} = "[server-ip]" if $value =~ /^\d+(\.\d+){3}$/;
+      }
+    }
+    my $known = join "|", map { quotemeta } sort { length($b) <=> length($a) } keys %hide;
+    while (<STDIN>) {
+      s/($known)/$hide{$1}/g if $known;
+      s/[\w.+-]+@[\w-]+(\.[\w-]+)*\.[A-Za-z]{2,}/[email]/g;
+      # four-part versions like rails-8.1.4.1 look like addresses
+      s/(?<![\w.-])(?<!rails )(?<!version )(?<!\()(?!127\.|0\.0\.0\.0|10\.|192\.168\.|169\.254\.)\d{1,3}(\.\d{1,3}){3}(?![\w.])/[ip]/gi;
+      s/(?<![\w:])([0-9a-f]{1,4}:){3,7}[0-9a-f:]*[0-9a-f]/[ip]/gi;
+      s/((?:password|secret|token|api_?key)\w*["\x27]?\s*(?:=>|[=:])\s*["\x27]?)[^\s"\x27,&}]{6,}/$1\[hidden]/gi;
+      print;
+    }' "$env_file"
+}
+
+# print the first line on stdin that matches, shortened
+first_match() { grep -m 1 -iE "$1" | sed 's/^[[:space:]]*//' | cut -c 1-300; }
+
+check_machine() {
+  section "Machine"
+  date -u
+  sed -n 's/^PRETTY_NAME=//p' /etc/os-release
+  uname -rm
+  uptime
+  echo "CPUs: $(nproc)"
+  free -m
+  df -h / "$app" 2>&1
+  df -i "$app" 2>&1
+
+  local total swap avail
+  total=$(awk '/^MemTotal/ { print int($2 / 1024) }' /proc/meminfo)
+  swap=$(awk '/^SwapTotal/ { print int($2 / 1024) }' /proc/meminfo)
+  [ $((total + swap)) -ge 1800 ] || cause "only $total MB of memory and $swap MB of swap, the app may need more"
+  avail=$(df -Pm "$app" 2> /dev/null | awk 'NR == 2 { print $4 }')
+  [ "${avail:-9999}" -ge 200 ] || cause "the disk is nearly full, $avail MB left"
+
+  echo "-- killed for lack of memory:"
+  local killed
+  killed=$(journalctl -k --no-pager -n 20000 2> /dev/null | grep -iE 'out of memory|oom-kill|killed process' | tail -n 6)
+  echo "${killed:-none}"
+  [ -z "$killed" ] || cause "the kernel killed a process because memory ran out"
+  echo "-- blocked by AppArmor:"
+  journalctl -k --no-pager -n 20000 2> /dev/null | grep 'apparmor="DENIED"' | grep -iE 'lobsters|ruby|caddy' | tail -n 5
+}
+
+check_install() {
+  section "Install"
+  echo "app: $app"
+  [ -d "$app" ] || { cause "there's no app at $app"; return; }
+  run git -c safe.directory="$app" -C "$app" log -1 --format='%h %cd %s'
+  echo "-- changed files:"
+  git -c safe.directory="$app" -C "$app" status --short 2>&1 | head -n 20
+
+  echo "-- settings:"
+  if [ -f $env_file ]; then
+    ls -l $env_file
+    # only values that are known to be harmless
+    sed -nE -e 's/^((SITE_[A-Z_]+|MAIL_DELIVERY|RESTIC_BACKUPS|COMMENT_REDIRECT_CACHE_DIR|RAILS_[A-Z_]+|RACK_ENV|PUMA_WORKERS|SOLID_QUEUE_IN_PUMA|PIDFILE|BUNDLE_(PATH|WITHOUT|FROZEN)|HOME|LANG|PATH|PUBLIC_IP)=.*)/\1/p; t' \
+      -e 's/^([A-Za-z0-9_]+)=.*/\1=(set)/p' $env_file
+    [ -n "$(env_value SECRET_KEY_BASE)" ] || cause "SECRET_KEY_BASE isn't set in $env_file"
+    [ -n "$(env_value SITE_DOMAIN)" ] || cause "SITE_DOMAIN isn't set in $env_file, so setup didn't get as far as script/set-domain"
+  else
+    cause "there's no $env_file, so setup stopped early, run it again and look for the first error"
+  fi
+
+  echo "-- ruby:"
+  local ruby wanted version
+  wanted=$(tr -d '[:space:]' < "$app/.ruby-version" 2> /dev/null)
+  ruby=$(unit_file ExecStart | sed 's|/bin/bundle .*||')
+  ruby=${ruby:-/opt/ruby-$wanted}
+  if [ -x "$ruby/bin/ruby" ]; then
+    version=$("$ruby/bin/ruby" -e 'print RUBY_VERSION' 2>&1)
+    echo "$ruby is $version, the app wants $wanted"
+    [ "$version" = "$wanted" ] || cause "the services use Ruby $version but the app wants $wanted, run setup again"
+  else
+    cause "Ruby isn't at $ruby"
+  fi
+  [ -x "$ruby/bin/bundle" ] || cause "bundler isn't at $ruby/bin/bundle"
+
+  echo "-- files:"
+  ls -ld "$app" "$app"/{log,public,public/cache,public/assets,storage,tmp,vendor/bundle,config/database.yml} /var/lib/lobsters /run/lobsters 2>&1
+  ls -l "$app/storage" "$app/log" 2>&1 | head -n 40
+  [ -s "$app/storage/primary.sqlite3" ] || cause "there's no database, setup stopped before creating it"
+  compgen -G "$app/public/assets/.sprockets-manifest*" > /dev/null || compgen -G "$app/public/assets/.manifest*" > /dev/null \
+    || cause "assets weren't compiled"
+
+  local foreign
+  foreign=$(find "$app/log" "$app/storage" "$app/tmp" "$app/public" -not -user lobsters 2> /dev/null | head -n 5)
+  if [ -n "$foreign" ]; then
+    echo "$foreign"
+    cause "some files the app writes don't belong to the lobsters user, like $(head -n 1 <<< "$foreign")"
+  fi
+  if id lobsters > /dev/null 2>&1; then
+    runuser -u lobsters -- test -r "$app/config/application.rb" || cause "the lobsters user can't read $app"
+    runuser -u lobsters -- test -r $env_file || cause "the lobsters user can't read $env_file"
+  else
+    cause "there's no lobsters user"
+  fi
+  if id caddy > /dev/null 2>&1; then
+    runuser -u caddy -- test -r "$app/public/502.html" || cause "Caddy can't read $app/public"
+  fi
+}
+
+check_services() {
+  section "Services"
+  local unit state restarts
+  for unit in lobsters-web lobsters-jobs caddy; do
+    echo "-- $unit"
+    systemctl show "$unit" -p LoadState -p ActiveState -p SubState -p UnitFileState -p Result -p ExecMainCode \
+      -p ExecMainStatus -p NRestarts -p ActiveEnterTimestamp -p MemoryCurrent 2>&1
+    state=$(unit_value $unit ActiveState)
+    restarts=$(unit_value $unit NRestarts)
+    if [ "$(unit_value $unit LoadState)" = not-found ]; then
+      cause "the $unit service isn't installed, setup stopped before that"
+    elif [ "$state" != active ]; then
+      cause "$unit is ${state:-unknown} (result $(unit_value $unit Result), exit status $(unit_value $unit ExecMainStatus))"
+    elif [ "${restarts:-0}" -gt 2 ] 2> /dev/null; then
+      cause "$unit keeps crashing, it has restarted $restarts times"
+    fi
+  done
+  echo "-- installed unit"
+  cat /etc/systemd/system/lobsters-web.service 2>&1
+  ls -R /etc/systemd/system/lobsters-*.d 2> /dev/null
+  echo "-- processes"
+  ps -eo pid,user,stat,etime,rss,args --sort=-rss | grep -E 'PID|puma|solid|ruby|caddy|bundle|apt|dpkg' | grep -v grep | cut -c 1-160 | head -n 25
+}
+
+# look for errors we know in a log on stdin: NAME of the log
+known_errors() {
+  local log line
+  log=$(cat)
+  explain() {
+    line=$(first_match "$1" <<< "$log")
+    [ -z "$line" ] || cause "$2: $line"
+  }
+  explain 'GemNotFound|Could not find .* in (locally|any)' "gems are missing"
+  explain 'cannot open shared object|Could not open library|cannot load such file' "a library or file is missing"
+  explain 'Permission denied|EACCES|Read-only file system|EROFS|unable to open database|attempt to write a readonly' "the app can't write or read something"
+  explain 'Address already in use|EADDRINUSE' "another process has the port"
+  explain 'database is locked|BusyException|database disk image is malformed|disk I/O error' "a database problem"
+  explain 'PendingMigration|no such table|Could not find table|no such column' "the database isn't up to date"
+  explain 'No space left|ENOSPC' "the disk is full"
+  explain 'NoMemoryError|Cannot allocate memory|ENOMEM' "not enough memory"
+  explain 'status=20[0-9]/|Failed at step|Failed to load environment' "systemd couldn't start it"
+  explain 'terminated by SIGKILL|status=9/KILL|oom-kill' "something killed it, often from lack of memory"
+  explain 'KeyError|key not found|Missing .?secret_key_base' "a setting is missing"
+}
+
+check_logs() {
+  section "Logs"
+  local unit log
+  for unit in lobsters-web lobsters-jobs; do
+    log=$(journalctl -u $unit --no-pager -o short-iso -n 1500 2>&1)
+    echo "-- $unit, first errors from the last start that had any"
+    # a crash loop repeats itself, the start of one round has the useful part
+    awk '
+      function keep() { if (tolower(round) ~ /error|exception|fatal|abort|denied|failed/) bad = round; round = "" }
+      /systemd\[1\]: Start(ed|ing) / { keep() }
+      { round = round $0 "\n" }
+      END { keep(); printf "%s", bad }' <<< "$log" \
+      | grep -m 3 -iE -A 12 'error|exception|fatal|abort|denied|failed' | cut -c 1-400
+    echo "-- $unit, different errors and how often"
+    sed -E 's/^[^ ]+ [^ ]+ [^ ]+ //' <<< "$log" | grep -iE '[a-z]error\b|exception|fatal|denied|failed|killed|status=' \
+      | cut -c 1-300 | sed -E 's/\b[0-9]{2,}\b/N/g' | sort | uniq -c | sort -rn | head -n 15
+    echo "-- $unit, latest lines"
+    tail -n 50 <<< "$log" | cut -c 1-400
+    known_errors <<< "$log"
+  done
+  echo "-- caddy, latest errors"
+  journalctl -u caddy --no-pager -o short-iso -n 500 2>&1 | grep -E '"level":"(error|warn)"|Error|failed' | tail -n 10 | cut -c 1-500
+}
+
+# sets $answers if the app itself responds
+check_web() {
+  section "Network"
+  run ss -ltnp
+  echo "-- Caddy config"
+  grep -vE '^[[:space:]]*(#|$)' $caddyfile 2>&1 | tail -n 20
+  local checked
+  if ! checked=$(timeout 20 runuser -u caddy -- env HOME=/var/lib/caddy caddy validate --adapter caddyfile --config $caddyfile 2>&1); then
+    cause "Caddy says its config is invalid"
+    tail -n 5 <<< "$checked"
+  fi
+
+  local host tls code front
+  host=$(env_value SITE_DOMAIN)
+  tls=$(env_value SITE_TLS)
+  get() { curl -sS -m 15 -o /dev/null -w '%{http_code}' "$@" 2>&1; }
+  code=$(get -H "Host: $host" http://127.0.0.1:9001/login)
+  echo "app on port 9001: $code"
+  case $code in
+    2*|3*) answers=1 ;;
+    [45]*) answers=1; cause "the app is running but /login responds with $code" ;;
+  esac
+  if [ "$tls" = on ]; then
+    front=$(get --resolve "$host:443:127.0.0.1" "https://$host/login")
+  else
+    front=$(get --resolve "$host:80:127.0.0.1" "http://$host/login")
+  fi
+  echo "through Caddy: $front"
+  if [ -n "$answers" ] && [[ $code == [23]* ]] && [[ $front != [23]* ]]; then
+    cause "the app works but Caddy doesn't pass requests to it"
+  elif [ -n "$answers" ] && [[ $front == [23]* ]]; then
+    echo "The site works from this machine."
+  fi
+}
+
+# load the app the way the service does, and report on the database
+check_boot() {
+  section "Loading the app"
+  if [ -n "$answers" ]; then
+    echo "skipped, the app is answering"
+    return
+  fi
+  local free_mb
+  free_mb=$(awk '/^(MemAvailable|SwapFree)/ { kb += $2 } END { print int(kb / 1024) }' /proc/meminfo)
+  if [ "$free_mb" -lt 500 ]; then
+    cause "only $free_mb MB of memory is free, so loading the app wasn't tried"
+    return
+  fi
+  if [ ! -f $env_file ] || [ ! -d "$app" ]; then
+    echo "skipped, setup didn't finish"
+    return
+  fi
+
+  # systemd would expand dollar and percent signs in this
+  local code='
+    puts "loaded, Rails " + Rails.version
+    ActiveRecord::Base.connection.select_value("select 1")
+    puts "pending migrations: " + ActiveRecord::Base.connection_pool.migration_context.needs_migration?.to_s
+    puts "users: " + User.count.to_s + ", has an administrator: " + User.exists?(is_admin: true).to_s
+    [SolidCache::Entry, SolidQueue::Job].each { |m| puts m.name + " rows: " + m.count.to_s }
+    puts "writable: " + %w[log public/cache storage tmp].map { |d| d + "=" + File.writable?(d).to_s }.join(" ")
+    puts "BOOT OK"
+  '
+  local bundle props=() name value log status
+  bundle=$(unit_file ExecStart | cut -d' ' -f1)
+  bundle=${bundle:-/opt/ruby-$(tr -d '[:space:]' < "$app/.ruby-version")/bin/bundle}
+  for name in NoNewPrivileges PrivateTmp ProtectHome ProtectSystem ReadWritePaths; do
+    value=$(unit_file $name)
+    [ -z "$value" ] || props+=(-p "$name=$value")
+  done
+
+  echo "-- with the service's restrictions"
+  log=$(systemd-run --quiet --pipe --wait --collect -p User=lobsters -p WorkingDirectory="$app" \
+    -p EnvironmentFile=$env_file -p RuntimeMaxSec=120 "${props[@]}" "$bundle" exec rails runner "$code" 2>&1)
+  status=$?
+  tail -n 60 <<< "$log" | cut -c 1-500
+  echo "(exit $status)"
+  if grep -q 'BOOT OK' <<< "$log"; then
+    ! grep -q 'pending migrations: true' <<< "$log" || cause "the database has pending migrations, run setup again"
+    ! grep -q '=false' <<< "$log" || cause "the service can't write to a directory it needs, see Loading the app"
+    echo "The app loads, so look for a web server problem in the lobsters-web log above."
+    return
+  fi
+  known_errors <<< "$log"
+
+  echo "-- without them"
+  log=$(cd "$app" && timeout 120 runuser -u lobsters -- \
+    bash -c 'set -a; . "$1"; set +a; shift; exec "$@"' bash $env_file "$bundle" exec rails runner "$code" 2>&1)
+  status=$?
+  tail -n 40 <<< "$log" | cut -c 1-500
+  echo "(exit $status)"
+  if grep -q 'BOOT OK' <<< "$log"; then
+    cause "the app only loads without the restrictions in lobsters-web.service, so one of them is too strict"
+  else
+    cause "the app fails to load, see the error in Loading the app"
+  fi
+}
+
+main() {
+  local app answers=''
+  app=$(unit_file WorkingDirectory)
+  app=${app:-/srv/lobsters}
+
+  check_machine
+  check_install
+  check_services
+  check_logs
+  check_web
+  check_boot
+
+  section "Likely causes"
+  if [ ${#causes[@]} -eq 0 ]; then
+    echo "Nothing found. If the site works here but not from your computer, check that your cloud's firewall"
+    echo "allows port 80 (and 443 with a domain), and that you're using the address in SITE_DOMAIN."
+  else
+    printf '%s\n' "${causes[@]}" | awk '!seen[$0]++ { print "- " $0 }'
+  fi
+}
+
+case ${1:-} in
+  '') ;;
+  *) sed -n '2,/^$/s/^# \{0,1\}//p' "${BASH_SOURCE[0]:-/dev/null}"; exit 0 ;;
+esac
+[ "$(id -u)" -eq 0 ] || { echo "diagnose: run this with sudo" >&2; exit 1; }
+
+# When this script is piped to bash, nothing it runs may read the rest of it. Keep this on one line.
+main < /dev/null 2>&1 | redact; exit 0

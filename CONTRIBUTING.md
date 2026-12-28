@@ -27,6 +27,7 @@ Please don't post a comment to "claim" an issue.
 If an issue then doesn't get finished it stalls out for years because nobody wants to be rude and "steal" it.
 
 Do not submit code written by LLM-powered coding tools because of the [uncertainty around their output's copyright](https://en.wikipedia.org/wiki/Artificial_intelligence_and_copyright).
+(This is the upstream project's policy. This fork [contains LLM-produced fixes](/README.md), which must not be submitted upstream.)
 
 While this project's license allows for modification and use to run your own website,
 this source code repository is specifically for the code running the website at [lobste.rs](https://lobste.rs/).
@@ -49,6 +50,13 @@ or as a [Github issue](https://github.com/lobsters/lobsters/issues) to avoid was
   ```
 
 * Setup up your development environment with [docker](/docs/setup_with_docker.md), using a [devcontainer](/docs/SETUP_DEVCONTAINER.md), or locally:
+
+* On a clean Ubuntu machine, `script/setup-ubuntu` installs the system packages and Ruby, then runs `bin/setup`,
+  so you can skip the next three steps:
+
+  ```sh
+  lobsters$ script/setup-ubuntu
+  ```
 
 * Install the Ruby version specified in [.ruby-version](https://github.com/lobsters/lobsters/blob/main/.ruby-version).
 

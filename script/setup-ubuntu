@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Set up a development environment on a clean Ubuntu machine (22.04 or later):
+#
+#   sudo apt-get update && sudo apt-get install -y git
+#   git clone <this repo> lobsters && lobsters/script/setup-ubuntu
+#
+# Installs system packages with apt, builds the Ruby in .ruby-version into your home directory, then
+# runs bin/setup for gems, config files, and databases. It's safe to run again, finished steps are
+# skipped. This isn't for production servers, see README.md for that.
+#
+# Set RUBY_PREFIX to install Ruby somewhere besides ~/.local/share/ruby-<version>.
+
+set -euo pipefail
+
+say() { printf '\n== %s ==\n' "$*"; }
+die() { printf 'setup-ubuntu: %s\n' "$*" >&2; exit 1; }
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+# shellcheck source=/dev/null
+[ -r /etc/os-release ] && . /etc/os-release
+case " ${ID:-} ${ID_LIKE:-} " in
+  *" ubuntu "*) ;;
+  *) die "this only supports Ubuntu, see CONTRIBUTING.md to set up by hand" ;;
+esac
+
+ruby_version=$(tr -d '[:space:]' < .ruby-version)
+[[ $ruby_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "unexpected version in .ruby-version: $ruby_version"
+prefix=${RUBY_PREFIX:-$HOME/.local/share/ruby-$ruby_version}
+
+if [ "$(id -u)" -eq 0 ]; then
+  as_root() { "$@"; }
+else
+  command -v sudo > /dev/null || die "install sudo or run this as root"
+  as_root() { sudo "$@"; }
+fi
+
+say "Installing system packages"
+# libvips42 is a virtual package on 24.04+, where it's named libvips42t64
+# rustc lets Ruby build YJIT, which CI uses
+as_root apt-get update
+as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+  build-essential ca-certificates curl git pkg-config rustc \
+  libffi-dev libssl-dev libyaml-dev zlib1g-dev \
+  libvips42
+
+if [ -x "$prefix/bin/ruby" ] && "$prefix/bin/ruby" -ropenssl -ryaml -rzlib -e "exit RUBY_VERSION == '$ruby_version'"; then
+  say "Ruby $ruby_version is already in $prefix"
+else
+  say "Building Ruby $ruby_version into $prefix, this takes a few minutes"
+  build=$(mktemp -d)
+  trap 'rm -rf "$build"' EXIT
+
+  tarball=ruby-$ruby_version.tar.gz
+  mirror=https://cache.ruby-lang.org/pub/ruby
+  # columns are: name, url, sha1, sha256, sha512
+  curl -fsSL --retry 3 -o "$build/index.txt" "$mirror/index.txt"
+  sha256=$(awk -v url="$mirror/${ruby_version%.*}/$tarball" '$2 == url { print $4 }' "$build/index.txt")
+  [ -n "$sha256" ] || die "no checksum for $tarball in $mirror/index.txt"
+  curl -fsSL --retry 3 -o "$build/$tarball" "$mirror/${ruby_version%.*}/$tarball"
+  echo "$sha256  $build/$tarball" | sha256sum --check --quiet || die "checksum mismatch for $tarball"
+
+  tar -xzf "$build/$tarball" -C "$build"
+  if ! (
+    cd "$build/ruby-$ruby_version"
+    ./configure --prefix="$prefix" --disable-install-doc --enable-shared
+    make -j"$(nproc)"
+    make install
+  ) > "$build/build.log" 2>&1; then
+    tail -n 40 "$build/build.log" >&2
+    die "building Ruby failed, the end of the log is above"
+  fi
+
+  # Ruby builds without extensions it can't compile, but Rails needs these
+  "$prefix/bin/ruby" -ropenssl -ryaml -rzlib -e "" || die "Ruby is missing a required extension"
+fi
+
+export PATH="$prefix/bin:$PATH"
+path_line="export PATH=\"$prefix/bin:\$PATH\""
+if ! grep -qsxF "$path_line" "$HOME/.bashrc"; then
+  say "Adding Ruby to your PATH in ~/.bashrc"
+  printf '\n# added by lobsters script/setup-ubuntu\n%s\n' "$path_line" >> "$HOME/.bashrc"
+fi
+
+say "Running bin/setup"
+bin/setup
+
+cat <<DONE
+
+== Finished ==
+Open a new terminal, or run this to use Ruby in this one:
+
+  $path_line
+
+Then, in $PWD:
+
+  rails fake_data          # optional sample data
+  rails server             # http://localhost:3000, log in as test / test
+  bundle exec rspec        # needs: RAILS_ENV=test rails db:prepare
+DONE

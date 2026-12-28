@@ -24,6 +24,9 @@ route @spoofer_no_spoofing {
   }
 }
 
+# Caddy sends X-Forwarded-For; rack still accepts and prefers Forwarded so drop it
+request_header -Forwarded
+
 # https://github.com/rails/rails/issues/55373 is wontfixed but there shouldn't
 # be null bytes in URLs or decoded form data so I'm patching as early as possible.
 @null_in_url `{http.request.orig_uri}.contains("%00")`

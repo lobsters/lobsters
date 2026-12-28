@@ -22,6 +22,9 @@ if SolidCache.configuration.shard_keys.include?(:rack_attack) &&
   SETUP
 end
 
+# Caddy sets X-Forwarded-For, but clients can send their own Forwarded and rack prefers it
+Rack::Request.forwarded_priority = [:x_forwarded]
+
 Rack::Attack.safelist("localhost") do |req|
   req.ip == "127.0.0.1" || req.ip == "::1"
 end
@@ -38,8 +41,7 @@ Rack::Attack.throttle("user enumerator", limit: 30, period: 300) do |request|
 end
 # at some point they'll proceed to testing credentials
 Rack::Attack.throttle("login", limit: 4, period: 60) do |request|
-  request.ip if request.post? &&
-    request.path.start_with?("/login", "/login/set_new_password")
+  request.ip if request.post? && request.path.start_with?("/login")
 end
 
 Rack::Attack.throttle("log4j probe", limit: 1, period: 1.day.to_i) do |request|

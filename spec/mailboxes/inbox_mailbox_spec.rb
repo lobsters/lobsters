@@ -36,6 +36,7 @@ RSpec.describe InboxMailbox, type: :mailbox do
 
     created_comment = Comment.where(parent_comment: parent)
     expect(created_comment).to exist
+    expect(NotifyCommentJob).to have_been_enqueued.with(created_comment.first)
   end
 
   it "strips the quote from top-posting" do

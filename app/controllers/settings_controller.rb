@@ -34,17 +34,26 @@ class SettingsController < ApplicationController
 
   def update_avatar_source
     @user.expire_avatar!
-    @user.update(user_params)
-    flash[:success] = "Updated avatar preference."
+    # only this setting: password, username, etc. have to go through #update's checks
+    if @user.update(params.require(:user).permit(:avatar_source))
+      flash[:success] = "Updated avatar preference."
+    else
+      flash[:error] = @user.errors.full_messages.join(", ")
+    end
     redirect_to "/settings"
   end
 
   def update
     @edit_user = User.find(@user.id)
 
-    if params[:user][:password].empty? ||
+    # not .blank? because has_secure_password will accept a password of only spaces
+    changing_password = !params[:user][:password].to_s.empty?
+    # whoever controls the email address can reset the password, so protect both
+    changing_email = params[:user].key?(:email) && params[:user][:email].to_s != @user.email
+
+    if !(changing_password || changing_email) ||
         @user.authenticate(params[:current_password].to_s)
-      @edit_user.roll_session_token if params[:user][:password]
+      @edit_user.roll_session_token if changing_password
       if @edit_user.update(user_params)
         if @edit_user.username_previously_changed?
           Username.rename!(
@@ -54,7 +63,7 @@ class SettingsController < ApplicationController
             by: @user
           )
         end
-        session[:u] = @user.session_token if params[:user][:password]
+        session[:u] = @edit_user.session_token if changing_password
         flash.now[:success] = "Successfully updated settings."
         @user = @edit_user
       end

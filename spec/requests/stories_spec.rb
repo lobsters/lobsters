@@ -117,6 +117,13 @@ describe "stories", type: :request do
       }.to change { user.stories_deleted_count }.by(1)
     end
 
+    it "deletes the Mastodon post in the background" do
+      expect(Mastodon).to_not receive(:delete_post)
+      expect {
+        patch "/stories/#{story.short_id}/destroy", params: {id: story.short_id, story: {title: story.title}}
+      }.to have_enqueued_job(DeleteMastodonPostJob).with(story)
+    end
+
     it "removes every cached copy of the story page" do
       sign_in user
       was_dir = ActionController::Base.page_cache_directory

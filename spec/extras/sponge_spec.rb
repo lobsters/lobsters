@@ -27,6 +27,39 @@ describe Sponge do
 
       expect { Sponge.new.fetch("https://example.com/") }.to raise_error(BadPortError)
     end
+
+    def redirect_to(url)
+      Net::HTTPFound.new("1.1", "302", "Found").tap { it["location"] = url }
+    end
+
+    it "only sends credentials to the original host" do
+      requests = []
+      responses = [redirect_to("https://b.example/"), Net::HTTPOK.new("1.1", "200", "OK")]
+      allow_any_instance_of(Net::HTTP).to receive(:request) do |_http, request|
+        requests << request
+        responses.shift
+      end
+
+      Sponge.new.fetch("https://a.example/", :get, nil, nil, {"Authorization" => "Bearer secret"})
+      expect(requests.pluck("Host")).to eq(["a.example", "b.example"])
+      expect(requests.pluck("Authorization")).to eq(["Bearer secret", nil])
+    end
+
+    it "gives up when the redirect chain passes the timeout" do
+      s = Sponge.new
+      s.timeout = 3
+      allow(s).to receive(:now).and_return(0, 0, 0, 4)
+      expect_any_instance_of(Net::HTTP).to receive(:request).once.and_return(redirect_to("https://example.com/2"))
+
+      expect(s.fetch("https://example.com/")).to be_nil
+    end
+
+    it "survives a site clearing a cookie it set" do
+      s = Sponge.new
+      s.set_cookie("example.com", "a", "1")
+      s.set_cookie("example.com", "a", "")
+      expect(s.cookies("example.com")).to eq("")
+    end
   end
 
   describe "#try_fetch" do

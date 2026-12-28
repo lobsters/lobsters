@@ -10,6 +10,17 @@ describe Vote do
     expect(v.errors[:vote]).to include("can't be blank")
   end
 
+  it "can't be duplicated" do
+    vote = create(:vote, story: create(:story))
+    comment_vote = create(:vote, story: vote.story, comment: create(:comment, story: vote.story))
+
+    [vote, comment_vote].each do |v|
+      expect {
+        Vote.transaction(requires_new: true) { Vote.new(v.slice(:user_id, :story_id, :comment_id, :vote)).save! }
+      }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
+  end
+
   context "upvoting a story and flags" do
     # don't need to test short-circuit where vote is "changed" to what it already is
 

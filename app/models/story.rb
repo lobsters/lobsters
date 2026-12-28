@@ -297,8 +297,14 @@ class Story < ApplicationRecord
     topic&.bust_comment_redirect_cache(self)
   end
 
+  # URLs are vetted on submission and again if the submitter edits them, otherwise they could submit
+  # an innocuous URL and swap in a banned one. Mods can edit in whatever they like.
+  def vet_url?
+    url.present? && (new_record? || (url_changed? && !editor&.is_moderator?))
+  end
+
   def check_already_posted_recently?
-    return unless url.present? && new_record?
+    return unless vet_url?
 
     if most_recent_similar&.is_recent?
       errors.add(:url, "has already been submitted within the past #{RECENT_DAYS} days")
@@ -308,11 +314,11 @@ class Story < ApplicationRecord
   end
 
   def check_not_new_domain_from_new_user
-    return unless url.present? && new_record? && origin&.domain_only?
+    return unless vet_url? && origin&.domain_only?
 
     if user&.is_new? && origin.stories.not_deleted(nil).count == 0
       errors.add :url, "is an unseen domain from a new user."
-      self.new_user_acculturation_error = ModMail.create_inviter_discussion! user: user, message: <<~MESSAGE
+      start_acculturation_discussion user, <<~MESSAGE
         Hi,
 
         #{user.username}: This has a high false-positive rate, but we don't allow new users to submit links to domains we haven't seen before.
@@ -328,7 +334,7 @@ class Story < ApplicationRecord
   end
 
   def check_not_banned_origin
-    return unless url.present? && new_record? && origin
+    return unless vet_url? && origin
 
     if (banned = Origin.ban_of(origin.identifier, domain_name))
       ModNote.tattle_on_story_origin!(self, "banned")
@@ -337,7 +343,7 @@ class Story < ApplicationRecord
   end
 
   def check_not_brigading
-    return if url.blank? || !new_record? || !(
+    return if !vet_url? || !(
       url.match?(%r{^https?://bitbucket.org/[^/]+/[^/]+/(issues|pull-requests)/}) ||
       url.match?(%r{^https?://bugs.launchpad.net/[^/]+/\+bug/}) ||
       url.match?(%r{^https?://chiselapp.com/user/[^/]+/repository/[^/]+/tktview/}) ||
@@ -350,7 +356,7 @@ class Story < ApplicationRecord
 
     if user.is_new?
       errors.add :url, "is a project's bug tracker or discussions"
-      self.new_user_acculturation_error = ModMail.create_inviter_discussion! user: user, message: <<~MESSAGE
+      start_acculturation_discussion user, <<~MESSAGE
         Hi,
 
         #{user.username}: We don't accept links into projects' bug trackers or discussions to avoid brigading our readers into their community spaces,
@@ -375,13 +381,13 @@ class Story < ApplicationRecord
   end
 
   def check_not_pushcx_stream
-    return unless url.present? && new_record? &&
+    return unless vet_url? &&
       url.start_with?("https://push.cx/stream", "https://twitch.tv/pushcx")
     errors.add(:url, "is too much meta, we don't need it twice every week. Details: https://lobste.rs/c/skuxo9")
   end
 
   def check_not_forge
-    return unless url.present? && new_record?
+    return unless vet_url?
     return unless url.match?(%r{^https?://bitbucket.org/[^/]+/[^/]+}) ||
       url.match?(%r{^https?://bugs.launchpad.net/[^/]+}) ||
       url.match?(%r{^https?://chiselapp.com/user/[^/]+/repository}) ||
@@ -396,6 +402,12 @@ class Story < ApplicationRecord
       have the expertise to know what's worth talking about here. (And often they're low-effort self-promo.)
       Instead, submit a blog post that goes into depth about what's interesting about this repo.
     EXPLANATION
+  end
+
+  # previews run validations, but shouldn't send mail
+  def start_acculturation_discussion(user, message)
+    return if previewing
+    self.new_user_acculturation_error = ModMail.create_inviter_discussion!(user:, message:)
   end
 
   def comments_closing_soon?
@@ -539,7 +551,7 @@ class Story < ApplicationRecord
         (unpermitted = tags.select { |t| t.permit_by_new_users == false }).any?
       tags_str = unpermitted.map(&:tag).to_sentence
       errors.add :base, "New users can't submit stories with the tag(s) #{tags_str}"
-      self.new_user_acculturation_error = ModMail.create_inviter_discussion! user: u, message: <<~MESSAGE
+      start_acculturation_discussion u, <<~MESSAGE
         Hi,
 
         #{u.username}: New users can't submit stories with the tag(s) #{tags_str} because they're for meta discussion or prone to off-topic stories.
@@ -878,103 +890,34 @@ class Story < ApplicationRecord
     end
   end
 
+  # Characters that render as nothing; title= turns unicode spaces into real spaces first.
+  # Sourced from https://regex101.com/r/42jDca/1 and https://invisible-characters.com/
   INVISIBLE_CHARACTERS = Regexp.union(
-    # Sourced from https://regex101.com/r/42jDca/1
-    /\u0000-\u001F/, # control characters
-    /\uFFF0-\uFFF8/, # interlinear annotation
-    /\u007F/, # DELETE
-    # and from https://invisible-characters.com/
-    /\u3164/, # HANGUL FILLER
-    /\uFFA0/, # HALFWIDTH HANGUL FILLER
-    /\uFFFC/, # OBJECT REPLACEMENT CHARACTER
-    /\u00A0/, # NO-BREAK SPACE
-    /\u00AD/, # SOFT HYPHEN
-    /\u034F/, # COMBINING GRAPHEME JOINER
-    /\u061C/, # ARABIC LETTER MARK
-    /\u115F/, # HANGUL CHOSEONG FILLER
-    /\u1160/, # HANGUL JUNGSEONG FILLER
-    /\u1680/, # OGHAM SPACE MARK
-    /\u17B4/, # KHMER VOWEL INHERENT AQ
-    /\u17B5/, # KHMER VOWEL INHERENT AA
-    /\u180B/, # MONGOLIAN FREE VARIATION SELECTOR ONE
-    /\u180C/, # MONGOLIAN FREE VARIATION SELECTOR TWO
-    /\u180D/, # MONGOLIAN FREE VARIATION SELECTOR THREE
-    /\u180E/, # MONGOLIAN VOWEL SEPARATOR
-    /\u2000/, # EN QUAD
-    /\u2001/, # EM QUAD
-    /\u2002/, # EN SPACE
-    /\u2003/, # EM SPACE
-    /\u2004/, # THREE-PER-EM SPACE
-    /\u2005/, # FOUR-PER-EM SPACE
-    /\u2006/, # SIX-PER-EM SPACE
-    /\u2007/, # FIGURE SPACE
-    /\u2008/, # PUNCTUATION SPACE
-    /\u2009/, # THIN SPACE
-    /\u200A/, # HAIR SPACE
-    /\u200B/, # ZERO WIDTH SPACE
-    /\u200C/, # ZERO WIDTH NON-JOINER
-    /\u200D/, # ZERO WIDTH JOINER
-    /\u200E/, # LEFT-TO-RIGHT MARK
-    /\u200F/, # RIGHT-TO-LEFT MARK
-    /\u202A/, # LEFT-TO-RIGHT EMBEDDING
-    /\u202B/, # RIGHT-TO-LEFT EMBEDDING
-    /\u202C/, # POP DIRECTIONAL FORMATTING
-    /\u202D/, # LEFT-TO-RIGHT OVERRIDE
-    /\u202E/, # RIGHT-TO-LEFT OVERRIDE
-    /\u202F/, # NARROW NO-BREAK SPACE
-    /\u205F/, # MEDIUM MATHEMATICAL SPACE
-    /\u2060/, # WORD JOINER
-    /\u2061/, # FUNCTION APPLICATION
-    /\u2062/, # INVISIBLE TIMES
-    /\u2063/, # INVISIBLE SEPARATOR
-    /\u2064/, # INVISIBLE PLUS
-    /\u2065/, # Invisible operators - undefined
-    /\u2066/, # LEFT-TO-RIGHT ISOLATE
-    /\u2067/, # RIGHT-TO-LEFT ISOLATE
-    /\u2068/, # FIRST STRONG ISOLATE
-    /\u2069/, # POP DIRECTIONAL ISOLATE
-    /\u206A/, # INHIBIT SYMMETRIC SWAPPING
-    /\u206B/, # ACTIVATE SYMMETRIC SWAPPING
-    /\u206C/, # INHIBIT ARABIC FORM SHAPING
-    /\u206D/, # ACTIVATE ARABIC FORM SHAPING
-    /\u206E/, # NATIONAL DIGIT SHAPES
-    /\u206F/, # NOMINAL DIGIT SHAPES
-    /\u2800/, # BRAILLE PATTERN BLANK
-    /\u3000/, # IDEOGRAPHIC SPACE
-    /\u3164/, # HANGUL FILLER
-    /\uFEFF/, # ZERO WIDTH NO-BREAK SPACE
-    /\uFFA0/, # HALFWIDTH HANGUL FILLER
-    /\uFFF9/, # INTERLINEAR ANNOTATION ANCHOR
-    /\uFFFA/, # INTERLINEAR ANNOTATION SEPARATOR
-    /\uFFFB/, # INTERLINEAR ANNOTATION TERMINATOR
-    /\uFFFC/, # OBJECT REPLACEMENT CHARACTER
-    /\u133FC/, # EGYPTIAN HIEROGLYPH Z015B
-    /\u1D000/, # GLAGOLITIC CAPITAL LETTER BUKY
-    /\u1D000/, # GLAGOLITIC CAPITAL LETTER BUKY
-    /\u1D0F0/, # GLAGOLITIC SMALL LETTER YERU
-    /\u1D100/, # GLAGOLITIC CAPITAL LETTER AZU
-    /\u1D129/, # GLAGOLITIC SMALL LETTER YUS
-    /\u1D130/, # GLAGOLITIC CAPITAL LETTER IZHITSA
-    /\u1D13F/, # GLAGOLITIC SMALL LETTER YAT
-    /\u1D140/, # GLAGOLITIC CAPITAL LETTER FITA
-    /\u1D145/, # GLAGOLITIC SMALL LETTER FITA
-    /\u1D150/, # MUSICAL SYMBOL BEGIN BEAM
-    /\u1D159/, # MUSICAL SYMBOL NULL NOTEHEAD
-    /\u1D173/, # MUSICAL SYMBOL BEGIN BEAM
-    /\u1D174/, # MUSICAL SYMBOL END BEAM
-    /\u1D175/, # MUSICAL SYMBOL BEGIN TIE
-    /\u1D176/, # MUSICAL SYMBOL END TIE
-    /\u1D177/, # MUSICAL SYMBOL BEGIN SLUR
-    /\u1D178/, # MUSICAL SYMBOL END SLUR
-    /\u1D179/, # MUSICAL SYMBOL BEGIN PHRASE
-    /\u1D17A/, # MUSICAL SYMBOL END PHRASE
-    /\uFE00-\uFE0F/, # Variation Selector
-    /\uE0100-\uE01EF/ # Variation Selectors
+    /[\u{0000}-\u{001F}]/, # control characters
+    /\u{007F}/, # DELETE
+    /\u{00AD}/, # SOFT HYPHEN
+    /\u{034F}/, # COMBINING GRAPHEME JOINER
+    /\u{061C}/, # ARABIC LETTER MARK
+    /[\u{115F}\u{1160}]/, # HANGUL CHOSEONG, JUNGSEONG FILLER
+    /[\u{17B4}\u{17B5}]/, # KHMER VOWEL INHERENT AQ, AA
+    /[\u{180B}-\u{180E}]/, # MONGOLIAN VARIATION SELECTORS, VOWEL SEPARATOR
+    /[\u{200B}-\u{200F}]/, # ZERO WIDTH SPACE, JOINERS, DIRECTION MARKS
+    /[\u{202A}-\u{202E}]/, # DIRECTIONAL EMBEDDINGS, OVERRIDES
+    /[\u{2060}-\u{206F}]/, # WORD JOINER, INVISIBLE OPERATORS, ISOLATES, DEPRECATED FORMATTING
+    /\u{2800}/, # BRAILLE PATTERN BLANK
+    /\u{3164}/, # HANGUL FILLER
+    /[\u{FE00}-\u{FE0F}]/, # VARIATION SELECTORS
+    /\u{FEFF}/, # ZERO WIDTH NO-BREAK SPACE
+    /\u{FFA0}/, # HALFWIDTH HANGUL FILLER
+    /[\u{FFF0}-\u{FFFC}]/, # INTERLINEAR ANNOTATION, OBJECT REPLACEMENT CHARACTER
+    /\u{1D159}/, # MUSICAL SYMBOL NULL NOTEHEAD
+    /[\u{1D173}-\u{1D17A}]/, # MUSICAL SYMBOL BEAMS, TIES, SLURS, PHRASES
+    /[\u{E0100}-\u{E01EF}]/ # VARIATION SELECTORS SUPPLEMENT
   )
 
   def title=(t)
     # change unicode whitespace characters into real spaces
-    self[:title] = t.to_s.strip.gsub(/[.,;:!]*$/, "").gsub(INVISIBLE_CHARACTERS, "")
+    self[:title] = t.to_s.gsub(/[[:space:]]/, " ").strip.gsub(/[.,;:!]*$/, "").gsub(INVISIBLE_CHARACTERS, "")
   end
 
   def title_as_slug
@@ -1263,7 +1206,10 @@ class Story < ApplicationRecord
 
     return false unless new_page
 
-    res = Sponge.new.try_fetch(url)
+    # the submitter's browser is waiting on this
+    s = Sponge.new
+    s.timeout = 3
+    res = s.try_fetch(url, :get, nil, nil, {}, 3)
 
     res && res.code.to_s =~ /\A2.*\Z/
   end

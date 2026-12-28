@@ -1,6 +1,9 @@
 class SendWebmentionJob < ApplicationJob
   queue_as :default
 
+  # like URI::RFC2396_PARSER's default, but leaves alone % (it's already escaped) and # (fragments)
+  UNSAFE_IN_URL = %r{[^-_.!~*'()a-zA-Z\d;/?:@&=+$,%#]}
+
   def endpoint_from_body(html)
     doc = Nokogiri::HTML(html)
 
@@ -49,9 +52,10 @@ class SendWebmentionJob < ApplicationJob
   def send_webmention(source, target, endpoint)
     sp = Sponge.new
     sp.timeout = 10
+    # Sponge form-encodes these
     sp.try_fetch(endpoint.to_s, :post, {
-      "source" => URI.encode_www_form_component(source),
-      "target" => URI.encode_www_form_component(target)
+      "source" => source,
+      "target" => target
     }, nil, {}, 3)
   end
 
@@ -65,7 +69,7 @@ class SendWebmentionJob < ApplicationJob
 
     sp = Sponge.new
     sp.timeout = 10
-    response = sp.try_fetch(URI::RFC2396_PARSER.escape(story.url), :get, {}, nil, {
+    response = sp.try_fetch(URI::RFC2396_PARSER.escape(story.url, UNSAFE_IN_URL), :get, {}, nil, {
       "User-agent" => "#{Rails.application.domain} webmention endpoint lookup"
     }, 3)
     return unless response

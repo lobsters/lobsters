@@ -38,7 +38,7 @@ class HatsController < ApplicationController
     if @hat.update(hat: params[:hat][:hat], link: params[:hat][:link])
       m = Moderation.new
       m.user_id = @hat.user_id
-      m.moderator_user_id = @user
+      m.moderator_user_id = @user.id
       m.action = [
         @hat.hat_previously_changed? && "renamed hat \"#{@hat.hat_previously_was}\" to \"#{@hat.hat}\"",
         @hat.link_previously_changed? && "changed link from \"#{@hat.link_previously_was}\" to \"#{@hat.link}\""

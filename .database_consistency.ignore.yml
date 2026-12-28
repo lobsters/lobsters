@@ -10,7 +10,8 @@
 #   whereas the DB index is not explicitly case-insensitive, but in reality
 #   it *is* case-insensitive because the collation of all columns is case-
 #   insensitive. In schema.rb at `collation: "utf8mb4_general_ci"`, "ci" means
-#   case-insensitive.
+#   case-insensitive. Vote has no validation because Vote.on looks up the
+#   existing vote in a transaction; the indexes are a backstop.
 # - MissingUniqueIndexChecker: For `lower(column)` indexes, the reason is the
 #   same as for UniqueIndexChecker above.
 # - MissingDependentDestroyChecker: Most of the referenced associations have
@@ -325,6 +326,12 @@ User:
     UniqueIndexChecker:
       enabled: false
 Vote:
+  index_votes_on_user_id_and_comment_id_unique:
+    UniqueIndexChecker:
+      enabled: false
+  index_votes_on_user_id_and_story_id_unique:
+    UniqueIndexChecker:
+      enabled: false
   reason:
     ColumnPresenceChecker:
       enabled: false

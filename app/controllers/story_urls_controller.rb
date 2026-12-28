@@ -17,7 +17,7 @@ class StoryUrlsController < ApplicationController
     if similar_stories.any?
       redirect_to Routes.title_path similar_stories.first
     elsif @user
-      redirect_to new_story_path, url: url
+      redirect_to new_story_path(url: url)
     else
       raise ActiveRecord::RecordNotFound
     end

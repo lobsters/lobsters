@@ -41,7 +41,8 @@ Rack::Attack.throttle("user enumerator", limit: 30, period: 300) do |request|
 end
 # at some point they'll proceed to testing credentials
 Rack::Attack.throttle("login", limit: 4, period: 60) do |request|
-  request.ip if request.post? && request.path.start_with?("/login")
+  # squeeze because Rails routes //login to /login
+  request.ip if request.post? && request.path.squeeze("/").start_with?("/login")
 end
 
 Rack::Attack.throttle("log4j probe", limit: 1, period: 1.day.to_i) do |request|

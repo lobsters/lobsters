@@ -3,7 +3,6 @@
 class FetchEmailBlocklistJob < ApplicationJob
   queue_as :default
 
-  MEDIA_TYPE = "application/vnd.github.raw+json"
   BLOCKLIST_URL = "https://api.github.com/repos/disposable-email-domains/disposable-email-domains/contents/disposable_email_blocklist.conf"
   STORAGE_PATH = Rails.root.join("storage/disposable_email_blocklist.conf")
 
@@ -21,13 +20,7 @@ class FetchEmailBlocklistJob < ApplicationJob
   private
 
   def request_blocklist
-    s = Sponge.new
-    s.fetch(
-      BLOCKLIST_URL,
-      :get,
-      nil,
-      {"Accept" => MEDIA_TYPE}
-    )
+    Sponge.new.fetch(BLOCKLIST_URL)
   end
 
   # File is returned encoded via Base64
@@ -35,7 +28,8 @@ class FetchEmailBlocklistJob < ApplicationJob
   def decode_response(response)
     blocklist = JSON.parse(response.body)
 
-    return unless valid_response?(blocklist)
+    # raise rather than overwrite a good blocklist with nothing
+    raise "Unexpected email blocklist response from #{BLOCKLIST_URL}" unless valid_response?(blocklist)
 
     Base64.decode64(blocklist["content"])
   end

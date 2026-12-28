@@ -30,6 +30,7 @@ RSpec.feature "Editing Hats" do
     expect(story.comments.first.hat.hat).to eq(renamed_hat_text)
 
     mod_log = Moderation.last
+    expect(mod_log.moderator).to eq(mod)
     expect(mod_log.action).to match(/renamed hat "#{hat.hat}" to "#{renamed_hat_text}"/)
   end
 
@@ -50,6 +51,7 @@ RSpec.feature "Editing Hats" do
     expect(story.comments.second.hat.hat).to eq(new_hat.hat)
 
     mod_log = Moderation.last
+    expect(mod_log.moderator).to eq(mod)
     expect(mod_log.action).to eq("Doffed hat \"#{hat.hat}\"")
     expect(mod_log.reason).to eq("To replace with \"#{new_hat.hat}\"")
   end

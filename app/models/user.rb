@@ -597,25 +597,6 @@ class User < ApplicationRecord
     end
   end
 
-  def recent_threads(amount, include_submitted_stories: false, for_user: user)
-    # Safe to use accessible_to_user even though ~user/threads is a threaded display because the
-    # entire thread disppears from their page.
-    comments = self.comments.accessible_to_user(for_user)
-
-    thread_ids = comments.group(:thread_id).order("MAX(created_at) DESC").limit(amount)
-      .pluck(:thread_id)
-
-    if include_submitted_stories && show_submitted_story_threads
-      thread_ids += Comment.joins(:story)
-        .where(stories: {user_id: id}).group(:thread_id)
-        .order("MAX(comments.created_at) DESC").limit(amount).pluck(:thread_id)
-
-      thread_ids = thread_ids.uniq.sort.reverse[0, amount]
-    end
-
-    thread_ids
-  end
-
   def stories_submitted_count
     Keystore.value_for("user:#{id}:stories_submitted").to_i
   end

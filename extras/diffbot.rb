@@ -29,7 +29,7 @@ class Diffbot
     Telebugs.breadcrumb(category: "diffbot", message: url, data: {status: resp.code, body: body.truncate(8.kilobytes)})
     data = JSON.parse(body)
 
-    return if data["errorCode"] == 500
+    return if [404, 500].include?(data["errorCode"])
 
     # > At the moment, only a single object will be returned for Article API requests.
     text = data["objects"][0]["text"]

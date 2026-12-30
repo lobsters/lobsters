@@ -211,6 +211,7 @@ describe "stories", type: :request do
 
         expect(response.status).to eq(404)
         expect(response.body).to_not include(story.title)
+        expect(response.body).to_not include(story.title_as_slug)
       end
 
       it "shows whether a story was removed by a submitter or moderator" do
@@ -248,6 +249,7 @@ describe "stories", type: :request do
 
         expect(response.status).to eq(404)
         expect(response.body).to_not include(story.title)
+        expect(response.body).to_not include(story.title_as_slug)
         expect(response.body).to_not include(reason)
         expect(response.body).to_not include("removed by submitter")
         expect(response.body).to_not include(story.user.username)

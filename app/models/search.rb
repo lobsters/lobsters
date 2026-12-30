@@ -117,6 +117,11 @@ class Search
     s.to_s.strip.split(/\p{Space}/).filter { it.size > 2 }.join(" ")
   end
 
+  # :quoted search term can contain :shortword OR :term
+  def join_quoted q
+    q.map(&:values).flatten.join(" ")
+  end
+
   def perform_comment_search!
     query = Comment.accessible_to_user(searcher).for_presentation
       .not_on_topic_hidden_by(searcher)
@@ -174,7 +179,7 @@ class Search
       when :negated
         # TODO
       when :quoted
-        terms.append '"' + strip_operators(value.pluck(:term).join(" ")) + '"'
+        terms.append '"' + strip_operators(join_quoted(value)) + '"'
       # no 'when' for stopword or shortword, they're not searchable
       when :term, :catchall
         val = strip_short_terms(strip_operators(value))
@@ -283,7 +288,7 @@ class Search
       when :negated
         # TODO
       when :quoted
-        terms.append '"' + strip_operators(value.pluck(:term).join(" ")) + '"'
+        terms.append '"' + strip_operators(join_quoted(value)) + '"'
       # no 'when' for stopword or shortword, they're not searchable
       when :term, :catchall
         val = strip_short_terms(strip_operators(value))

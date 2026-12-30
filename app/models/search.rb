@@ -212,7 +212,12 @@ class Search
 
     case order
     when :newest
-      query.order!(id: :desc)
+      # use the fts5 copy of comments.id instead of a btree sorting all search results
+      if terms.any?
+        query.order!(Arel.sql("idx.rowid desc"))
+      else
+        query.order!(id: :desc)
+      end
     when :relevance
       # relevance is undefined without search terms so sort by score
       if terms.any?
@@ -322,7 +327,12 @@ class Search
 
     case order
     when :newest
-      query.merge!(Story.order(id: :desc))
+      # use the fts5 copy of stories.id instead of a btree sorting all search results
+      if terms.any? || title
+        query.order!(Arel.sql("idx.rowid desc"))
+      else
+        query.order!(id: :desc)
+      end
     when :relevance
       # relevance is undefined without search terms so sort by score
       if terms.any?

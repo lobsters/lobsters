@@ -20,9 +20,9 @@ class Link < ApplicationRecord
   validates :to_story, uniqueness: {scope: [:from_story, :from_comment]}, if: ->(l) { l.to_story.present? }
   # rubocop:enable Rails/UniqueValidationWithoutIndex
 
-  scope :recently_linked_from_comments, ->(url) {
-    joins(:from_comment).includes(:from_comment).preload(from_comment: {story: {topic: :headline}})
-      .where(from_comment: {created_at: (7.days.ago)..})
+  scope :recently_linked_from_comments, ->(url, user) {
+    joins(:from_comment).preload(from_comment: {story: {topic: :headline}})
+      .merge(Comment.accessible_to_user(user).where(created_at: 7.days.ago..))
       .where(normalized_url: Utils.normalize(url))
   }
 

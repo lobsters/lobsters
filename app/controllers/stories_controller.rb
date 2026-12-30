@@ -447,7 +447,7 @@ class StoriesController < ApplicationController
     @story.check_already_posted_recently?
 
     respond_to do |format|
-      linking_comments = Link.recently_linked_from_comments(@story.url)
+      linking_comments = Link.recently_linked_from_comments(@story.url, @user)
       format.html {
         return render partial: "stories/form_errors", layout: false,
           content_type: "text/html", locals: {

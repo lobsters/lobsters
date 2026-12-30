@@ -134,16 +134,21 @@ describe Comment do
   end
 
   describe ".accessible_to_user" do
-    it "when user is a moderator" do
-      moderator = build(:user, :moderator)
+    it "only shows moderators deleted comments and comments on removed stories" do
+      comment = create(:comment)
+      create(:comment, is_deleted: true)
+      on_removed_story = create(:comment)
+      submitter = on_removed_story.story.user
+      on_removed_story.story.update!(is_deleted: true, editor: submitter)
+      on_banned_users_story = create(:comment)
+      on_banned_users_story.story.update_column(:score, -1)
+      on_banned_users_story.story.user.update_column(:banned_at, Time.current)
 
-      expect(Comment.accessible_to_user(moderator)).to eq(Comment.all)
-    end
-
-    it "when user does not a moderator" do
-      user = build(:user)
-
-      expect(Comment.accessible_to_user(user)).to eq(Comment.active)
+      expect(Comment.accessible_to_user(nil)).to contain_exactly(comment)
+      expect(Comment.accessible_to_user(create(:user))).to contain_exactly(comment)
+      expect(Comment.accessible_to_user(on_removed_story.user)).to contain_exactly(comment)
+      expect(Comment.accessible_to_user(submitter)).to contain_exactly(comment)
+      expect(Comment.accessible_to_user(create(:user, :moderator))).to match_array(Comment.all)
     end
   end
 

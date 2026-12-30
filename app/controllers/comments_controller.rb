@@ -184,7 +184,6 @@ class CommentsController < ApplicationController
     InactiveUser.disown! @comment
 
     if request.xhr?
-      @comment = find_comment
       show_story = ActiveModel::Type::Boolean.new.cast(params[:show_story])
       show_tree_lines = ActiveModel::Type::Boolean.new.cast(params[:show_tree_lines])
 
@@ -297,7 +296,6 @@ class CommentsController < ApplicationController
       .filter_tags(filtered_tags.map(&:id))
       .order(id: :desc)
       .includes(:user, :hat, story: :user)
-      .joins(:story).where.not(stories: {is_deleted: true})
       .limit(COMMENTS_PER_PAGE)
       .offset((@page - 1) * COMMENTS_PER_PAGE)
 
@@ -350,7 +348,6 @@ class CommentsController < ApplicationController
       .order(id: :desc)
       .includes(:user, :hat, story: :user)
       .joins(:votes).where(votes: {user_id: @user.id, vote: 1})
-      .joins(:story).where.not(stories: {is_deleted: true})
 
     @has_more = comment_query.count > (@page * COMMENTS_PER_PAGE)
 
@@ -418,12 +415,12 @@ class CommentsController < ApplicationController
     # convenience to use PK (from external queries) without generally permitting enumeration:
     comment ||= Comment.preload(story: :topic).find(params[:id]) if @user&.is_admin?
 
-    if @user && comment
-      comment.current_vote = Vote.where(user_id: @user.id,
-        story_id: comment.story_id, comment_id: comment.id).first
-      comment.vote_summary = Vote.comment_vote_summaries([comment.id])[comment.id]
-      comment.current_reply = @user.ids_replied_to([comment.id])
-    end
+    return if !@user || !comment || comment.story.is_gone?
+
+    comment.current_vote = Vote.where(user_id: @user.id,
+      story_id: comment.story_id, comment_id: comment.id).first
+    comment.vote_summary = Vote.comment_vote_summaries([comment.id])[comment.id]
+    comment.current_reply = @user.ids_replied_to([comment.id])
 
     comment
   end

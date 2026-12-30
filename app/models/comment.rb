@@ -60,7 +60,10 @@ class Comment < ApplicationRecord
   # in comments/_threads fail if there's a gap in depth. This could be fixed, but the visual display
   # would still be misleading, in A -> B -> C if B is deleted it looks like C is replying directly
   # to A. We have to render the 'comment was deleted' placeholder.
-  scope :accessible_to_user, ->(user) { (user && user.is_moderator?) ? all : active }
+  scope :accessible_to_user, ->(user) {
+    user&.is_moderator? ? all :
+    active.where(Story.visible_to(nil).where("stories.id = comments.story_id").arel.exists)
+  }
   scope :recent, -> { where(created_at: (6.months.ago..)) }
   scope :above_average, -> {
     joins(:story)

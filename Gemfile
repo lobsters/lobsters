@@ -21,7 +21,7 @@ gem "sentry-rails"
 gem "typeid"
 
 # js
-gem "json", "< 3" # 3.0 made JSON.parse keyword-only; pin until Rubocop + Rails update
+gem "json"
 
 # deployment
 gem "actionpack-page_caching"
@@ -34,7 +34,7 @@ gem "rqrcode"
 
 # parsing
 gem "cgi"
-gem "commonmarker", "~> 2.6.3"
+gem "commonmarker"
 gem "htmlentities"
 gem "pdf-reader"
 gem "nokogiri"

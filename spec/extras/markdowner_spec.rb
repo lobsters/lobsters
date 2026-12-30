@@ -1,9 +1,105 @@
 require "rails_helper"
 
 describe Markdowner do
+  # Test everything we list in app/views/global/_markdownhelp.html.erb in one go
   it "parses simple markdown" do
-    expect(Markdowner.to_html("hello there *italics* and **bold**!"))
-      .to eq("<p>hello there <em>italics</em> and <strong>bold</strong>!</p>\n")
+    create(:user, username: "foobar")
+
+    expect(Markdowner.to_html(<<~MARKDOWN)).to eq(<<~HTML)
+      Hello there both *italics* and **bold**!
+
+      Homepage is https://lobste.rs/ and also [JCS](https://jcs.org) worth mentioning.
+
+      > Things that were said
+
+      We can use `print` to say things in code, or perhaps:
+
+          puts :hi
+
+      I heard @foobar ~~might be~~ is the same as ~foobar.
+    MARKDOWN
+      <p>Hello there both <em>italics</em> and <strong>bold</strong>!</p>
+      <p>Homepage is <a href="https://lobste.rs/" rel="ugc">https://lobste.rs/</a> and also <a href="https://jcs.org" rel="ugc">JCS</a> worth mentioning.</p>
+      <blockquote>
+      <p>Things that were said</p>
+      </blockquote>
+      <p>We can use <code>print</code> to say things in code, or perhaps:</p>
+      <pre><code>puts :hi
+      </code></pre>
+      <p>I heard <a href="https://lobste.rs/~foobar" rel="ugc">@foobar</a> <del>might be</del> is the same as <a href="https://lobste.rs/~foobar" rel="ugc">~foobar</a>.</p>
+    HTML
+  end
+
+  it "parses fenced code blocks" do
+    expect(Markdowner.to_html(<<~MARKDOWN)).to eq(<<~HTML)
+      ```ruby
+      puts :gandalf
+      ```
+    MARKDOWN
+      <pre lang="ruby"><code>puts :gandalf
+      </code></pre>
+    HTML
+  end
+
+  it "parses tables" do
+    expect(Markdowner.to_html(<<~MARKDOWN)).to eq(<<~HTML)
+      | Name | Count |
+      | --- | --- |
+      | Lobsters | 2 |
+      | Crabs | 0 |
+    MARKDOWN
+      <table>
+      <thead>
+      <tr>
+      <th>Name</th>
+      <th>Count</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr>
+      <td>Lobsters</td>
+      <td>2</td>
+      </tr>
+      <tr>
+      <td>Crabs</td>
+      <td>0</td>
+      </tr>
+      </tbody>
+      </table>
+    HTML
+  end
+
+  it "parses various lists" do
+    expect(Markdowner.to_html(<<~MARKDOWN)).to eq(<<~HTML)
+      - One
+      - Two
+
+      * One
+      * Two
+
+      0. One
+      0. Two
+
+      - [ ] One
+      - [x] Two
+    MARKDOWN
+      <ul>
+      <li>One</li>
+      <li>Two</li>
+      </ul>
+      <ul>
+      <li>One</li>
+      <li>Two</li>
+      </ul>
+      <ol start="0">
+      <li>One</li>
+      <li>Two</li>
+      </ol>
+      <ul>
+      <li><input type="checkbox" disabled=""> One</li>
+      <li><input type="checkbox" checked="" disabled=""> Two</li>
+      </ul>
+    HTML
   end
 
   it "turns @username into a link if @username exists" do
@@ -210,14 +306,37 @@ describe Markdowner do
     subject { Markdowner.to_html("![](https://lbst.rs/fake.jpg)", allow_images: true) }
 
     it "allows image tags" do
-      expect(subject).to include "<img"
+      expect(subject).to eq(%(<p><img src="https://lbst.rs/fake.jpg" alt=""></p>\n))
     end
   end
 
   context "markdown to raw" do
     it "simple markdown" do
-      expect(Markdowner.to_raw("hello there *italics* and **bold**!"))
-        .to eq("hello there italics and bold\\!\n")
+      expect(Markdowner.to_raw(<<~MARKDOWN)).to eq(<<~TEXT)
+        Hello there both *italics* and **bold**!
+
+        Homepage is https://lobste.rs/ and also [JCS](https://jcs.org) worth mentioning.
+
+        > Things that were said
+
+        We can use `print` to say things in code, or perhaps:
+
+            puts :hi
+
+        I heard @foobar ~~might be~~ is the same as ~foobar.
+      MARKDOWN
+        Hello there both italics and bold\\!
+
+        Homepage is https://lobste.rs/ and also JCS worth mentioning.
+
+        > Things that were said
+
+        We can use `print` to say things in code, or perhaps:
+
+            puts :hi
+
+        I heard \\@foobar might be is the same as ~foobar.
+      TEXT
     end
 
     it "drops links with no link text" do

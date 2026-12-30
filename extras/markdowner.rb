@@ -3,14 +3,16 @@ require "commonmarker"
 class Markdowner
   COMMONMARKER_OPTIONS = {
     extension: {
-      tagfilter: true,
       autolink: true,
       strikethrough: true,
+      table: true,
+      tasklist: true,
       header_ids: nil,
       shortcodes: nil
     },
     render: {
       escape: true,
+      github_pre_lang: true,
       hardbreaks: false,
       escaped_char_spans: false
     }
@@ -88,6 +90,16 @@ class Markdowner
         node.insert_before(node.first_child) if node.first_child
         node.delete
       end
+    end
+
+    # Preserve comrak 0.x escaping in text without changing code or raw HTML.
+    root.walk.select { |node| node.type == :text && node.string_content.match?(/[@~]/) }.each do |node|
+      node.string_content.split(/([@~])/).reject(&:empty?).each do |part|
+        replacement = Commonmarker::Node.new(part.match?(/\A[@~]\z/) ? :raw : :text)
+        replacement.literal = (part == "@") ? "\\@" : part
+        node.insert_before(replacement)
+      end
+      node.delete
     end
 
     root.to_commonmark
